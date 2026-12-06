@@ -1,5 +1,7 @@
 package model;
 
-public class Transactable {
-
+public interface Transactable {
+    boolean deposit(double amount);
+    boolean withdraw(double amount);
+    double getBalance();
 }

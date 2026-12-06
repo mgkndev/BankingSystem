@@ -1,5 +1,5 @@
 package model;
 
-public class InterestBearing {
-
+public interface InterestBearing {
+    void addInterest();
 }
