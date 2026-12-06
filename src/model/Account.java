@@ -17,7 +17,7 @@ public abstract class Account implements Transactable {
     history.printTransactionHistory(); 
     }
 
-    private TransactionHistory history = new TransactionHistory();
+    protected TransactionHistory history = new TransactionHistory();
 
     public abstract String getAccountType();
 
