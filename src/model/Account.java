@@ -4,17 +4,24 @@ import structure.TransactionHistory;
 public abstract class Account implements Transactable {
     private Customer customer;
     protected double balance;
+    private String accountNumber;
 
-    public Account(Customer customer){
+    public Account(Customer customer, String accountNumber){
         this.customer = customer;
+        this.accountNumber = accountNumber;
     }
 
     public Customer getCustomer() {
         return customer;
     }
 
+    public String getAccountNumber()
+    {
+        return accountNumber;
+    }
+
     public void printHistory() {
-    history.printTransactionHistory(); 
+        history.printTransactionHistory();
     }
 
     protected TransactionHistory history = new TransactionHistory();
