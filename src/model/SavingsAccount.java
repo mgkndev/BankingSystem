@@ -2,14 +2,14 @@ package model;
 
 public class SavingsAccount extends Account implements InterestBearing {
     private double interestRate;
-    SavingsAccount(Customer customer)
+    SavingsAccount(Customer customer, String accountNumber)
     {
-        super(customer);
+        super(customer, accountNumber);
         interestRate = 5.0;
     }
-    SavingsAccount(Customer customer, double interestRate)
+    SavingsAccount(Customer customer, String accountNumber, double interestRate)
     {
-        super(customer);
+        super(customer, accountNumber);
         this.interestRate = Math.min(100.0, Math.max(0.0, interestRate));
     }
 

@@ -3,13 +3,13 @@ package model;
 public class CheckingAccount extends Account {
     private double overdraftLimit;
 
-    public CheckingAccount(Customer customer) {
-        super(customer);
+    public CheckingAccount(Customer customer, String accountNumber) {
+        super(customer, accountNumber);
         this.overdraftLimit = 500.0;
     }
 
-    public CheckingAccount(Customer customer, double overdraftLimit) {
-        super(customer);
+    public CheckingAccount(Customer customer, String accountNumber, double overdraftLimit) {
+        super(customer, accountNumber);
         this.overdraftLimit = overdraftLimit;
     }
 
