@@ -20,11 +20,11 @@ public abstract class Account implements Transactable {
         return accountNumber;
     }
 
+    protected TransactionHistory history = new TransactionHistory();
+
     public void printHistory() {
         history.printTransactionHistory();
     }
-
-    protected TransactionHistory history = new TransactionHistory();
 
     public abstract String getAccountType();
 
