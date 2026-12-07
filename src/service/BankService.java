@@ -12,6 +12,7 @@ public class BankService {
     private HashMap<Integer, Customer> customers = new HashMap<>();
     private ServiceRequestQueue serviceRequestQueue = new ServiceRequestQueue();
     private HashMap<String, Account> accounts = new HashMap<>();
+    int accountCount = 0;
 
     public void createCustomer(String name, int id)
     {
@@ -20,11 +21,17 @@ public class BankService {
     }
     public void openCheckingAccount(Customer customer, double initialDeposit, double overdraftLimit)
     {
+        String accountNumber = "TR" + accountCount;
         Account checkingAccount = new CheckingAccount(customer, accountNumber, overdraftLimit);
+        accountCount++;
+        accounts.put(accountNumber, checkingAccount);
     }
     public void openSavingsAccount(Customer customer, double initialDeposit, double interestRate)
     {
+        String accountNumber = "TR" + accountCount;
         Account savingsAccount = new SavingsAccount(customer, accountNumber, interestRate);
+        accountCount++;
+        accounts.put(accountNumber, savingsAccount);
     }
     public Account findAccount(String accountNumber)
     {
