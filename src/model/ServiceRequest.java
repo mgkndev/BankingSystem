@@ -8,7 +8,7 @@ public class ServiceRequest {
     private Urgency urgency;
     private LocalDateTime requestTime;
 
-    ServiceRequest(Customer customer, String description, Urgency urgency)
+    public ServiceRequest(Customer customer, String description, Urgency urgency)
     {
         this.customer = customer;
         this.description = description;

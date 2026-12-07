@@ -29,5 +29,6 @@ public class Main {
             case 7:
                 break;
         }
+        scanner.close();
     }
 }

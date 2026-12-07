@@ -17,7 +17,7 @@ public class ServiceRequestQueue {
     private Node head;
     private int size;
 
-    ServiceRequestQueue()
+    public ServiceRequestQueue()
     {
         head = null;
         size = 0;
