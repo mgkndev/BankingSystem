@@ -19,9 +19,14 @@ public class Customer {
         return name;
     }
 
-    public String getPassword(){
+    private String getPassword(){
         return password;
     }
+
+    public boolean checkPassword(String inputPassword) {
+        return getPassword().equals(inputPassword);
+    }
+
    
     public void printCustomer(){
         System.out.println("Customer Name: " + name + "\nCustomer Id: " + id);
