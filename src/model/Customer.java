@@ -3,10 +3,12 @@ package model;
 public class Customer {
     private String name;
     private int id;
+    private String password;
     
-    public Customer(String name,int id){
+    public Customer(String name,int id,String password){
         this.name = name;
         this.id = id;
+        this.password = password;
     }
    
     public int getId(){
@@ -15,6 +17,10 @@ public class Customer {
     
     public String getName(){
         return name;
+    }
+
+    public String getPassword(){
+        return password;
     }
    
     public void printCustomer(){
