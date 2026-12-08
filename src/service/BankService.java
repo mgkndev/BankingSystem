@@ -19,19 +19,49 @@ public class BankService {
         Customer newCustomer = new Customer(name, id);
         customers.put(id, newCustomer);
     }
-    public void openCheckingAccount(Customer customer, double initialDeposit, double overdraftLimit)
+   public void openCheckingAccount(Customer customer, double initialDeposit, double overdraftLimit)
     {
+        if (customer == null) {
+            System.out.println("Customer not found.");
+            return;
+        }
+
+        if (initialDeposit < 0 || overdraftLimit < 0) {
+            System.out.println("Nice try .Invalid amount.");
+            return;
+        }
+
         String accountNumber = "TR" + accountCount;
+
         Account checkingAccount = new CheckingAccount(customer, accountNumber, overdraftLimit);
+
+        if (initialDeposit > 0) {
+            checkingAccount.deposit(initialDeposit);
+        }
+
         accountCount++;
         accounts.put(accountNumber, checkingAccount);
+
+        System.out.println("Checking account created: " + accountNumber);
     }
     public void openSavingsAccount(Customer customer, double initialDeposit, double interestRate)
     {
+        if (customer == null) {
+        System.out.println("Customer not found.");
+        return;
+    }
+         if (initialDeposit < 0) {
+        System.out.println("Nice try.Invalid initial deposit.");
+        return;
+    }
         String accountNumber = "TR" + accountCount;
         Account savingsAccount = new SavingsAccount(customer, accountNumber, interestRate);
+         if (initialDeposit > 0) {
+        savingsAccount.deposit(initialDeposit);
+    }
         accountCount++;
         accounts.put(accountNumber, savingsAccount);
+        System.out.println("Saving account created:"+accountNumber);
     }
     public Account findAccount(String accountNumber)
     {
