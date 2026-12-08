@@ -17,5 +17,5 @@
  * 
  * 4. Main Console UI:
  *    - Build Scanner menu with Login (Customer / Admin), Register, Customer Menu, and Admin Menu.
- *    - Selamlar ben semih.       
+ *    - Selamlar ben semih. 
  */
