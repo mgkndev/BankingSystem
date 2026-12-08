@@ -3,7 +3,7 @@ import java.util.HashMap;
 import model.Customer;
 
 public class CreateCustomer {
-    private HashMap<Integer, Customer> customers = new HashMap<>();
+    private static HashMap<Integer, Customer> customers = new HashMap<>();
     int customerCount = 0;
 
     public void create(String name, int id, String password){
@@ -25,5 +25,9 @@ public class CreateCustomer {
             return;
         }
         System.out.println("No customer with such id found nice try man");
+    }
+
+    public static HashMap<Integer, Customer> getCustomers(){
+        return customers;
     }
 }
