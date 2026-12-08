@@ -9,6 +9,7 @@
  *    - Verify account owner matches currentCustomer before withdraw, transferMoney, and payBill.
  * 
  * 3. AdminService (Full Access):
+ *    - Create new java file for service folder named AdminService.java
  *    - View all customers and all accounts (via SearchService).
  *    - Modify any account balance or overdraft limit directly.
  *    - Delete customer or account from HashMaps.
@@ -16,4 +17,5 @@
  * 
  * 4. Main Console UI:
  *    - Build Scanner menu with Login (Customer / Admin), Register, Customer Menu, and Admin Menu.
+ *    - Selamlar ben semih.       
  */
