@@ -10,7 +10,11 @@ public class CheckingAccount extends Account {
 
     public CheckingAccount(Customer customer, String accountNumber, double overdraftLimit) {
         super(customer, accountNumber);
+        if (overdraftLimit < 0) {
+        throw new IllegalArgumentException("Nice try.Overdraft limit cannot be negative.");
+        } 
         this.overdraftLimit = overdraftLimit;
+        
     }
 
     public double getOverdraftLimit() {
@@ -18,6 +22,9 @@ public class CheckingAccount extends Account {
     }
 
     public void setOverdraftLimit(double overdraftLimit) {
+        if(overdraftLimit<0){
+            throw new IllegalArgumentException("Nice try.Overdraft limit cannot be negative.");
+        }
         this.overdraftLimit = overdraftLimit;
     }
 
