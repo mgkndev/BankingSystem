@@ -49,11 +49,39 @@ public class BankService {
     {
         findAccount(accountNumber).withdraw(amount);
     }
-    public void transferMoney(String from, String to, double amount)
-    {
-        findAccount(from).withdraw(amount);
-        findAccount(to).deposit(amount);
+   public void transferMoney(String from, String to, double amount)
+{
+    Account sender = findAccount(from);
+    Account receiver = findAccount(to);
+
+    if (sender == null || receiver == null) {
+        System.out.println("Account not found.");
+        return;
     }
+
+    if (sender == receiver) {
+        System.out.println("Cannot transfer to the same account.");
+        return;
+    }
+
+    if (amount <= 0) {
+        System.out.println("Nice Try.");
+        return;
+    }
+
+    if (!sender.withdraw(amount)) {
+        System.out.println("Transfer Failed.");
+        return;
+    }
+
+    if (!receiver.deposit(amount)) {
+        sender.deposit(amount);
+        System.out.println("Transfer failed. Amount refunded.");
+        return;
+    }
+
+    System.out.println("Transfer successful.");
+}
     public void addServiceRequest(Customer customer, String description, Urgency urgency)
     {
         ServiceRequest serviceRequest = new ServiceRequest(customer, description, urgency);
