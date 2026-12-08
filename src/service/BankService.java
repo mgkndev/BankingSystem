@@ -73,11 +73,23 @@ public class BankService {
     }
     public void deposit(String accountNumber, double amount)
     {
-        findAccount(accountNumber).deposit(amount);
+        Account account=findAccount(accountNumber);
+        if(account==null){
+            System.out.println("Account not found.");
+          return;
+        }
+       
+        account.deposit(amount);
     }
     public void withdraw(String accountNumber, double amount)
     {
-        findAccount(accountNumber).withdraw(amount);
+        Account account=findAccount(accountNumber);
+        if(account==null){
+            System.out.println("Account not found.");
+          return;
+        }
+        
+        account.withdraw(amount);
     }
    public void transferMoney(String from, String to, double amount)
 {
