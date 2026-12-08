@@ -30,7 +30,7 @@ public class SearchService {
 
     public void listAllAccounts() {
         for (Account account : CreateAccount.getAccounts().values()) {
-            account.printHistory();
+            account.printAccountInfo();
         }
     }
 }

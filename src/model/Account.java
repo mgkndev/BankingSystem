@@ -33,6 +33,11 @@ public abstract class Account implements Transactable {
         return balance;
     }
 
+    public void printAccountInfo() {
+        System.out.println(getAccountType() + " | No: " + accountNumber + " | Owner: " + customer.getName() + " | Balance: " + balance);
+    }
+
+
     @Override
     public boolean deposit(double amount) {
         if(amount <= 0){
