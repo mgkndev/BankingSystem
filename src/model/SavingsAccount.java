@@ -36,6 +36,6 @@ public class SavingsAccount extends Account implements InterestBearing {
         }
         double amount = balance * (interestRate / 100);
         balance += amount;
-        history.addTransaction(new Transaction(TransactionType.WITHDRAW, amount, balance));
+        history.addTransaction(new Transaction(TransactionType.INTEREST, amount, balance));
     }
 }
