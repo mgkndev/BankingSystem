@@ -1,7 +1,11 @@
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Scanner;
 
 import model.Account;
+import model.CheckingAccount;
 import model.Customer;
 import model.Urgency;
 import service.AdminService;
@@ -168,15 +172,13 @@ public class Main {
     }
 
     private void listCustomerAccounts(Customer customer) {
-        boolean found = false;
-        for (Account account : CreateAccount.getAccounts().values()) {
-            if (account.getCustomer().getId() == customer.getId()) {
-                account.printAccountInfo();
-                found = true;
-            }
-        }
-        if (!found) {
+        List<Account> accounts = getCustomerAccounts(customer);
+        if (accounts.isEmpty()) {
             System.out.println("You do not have any accounts.");
+            return;
+        }
+        for (Account account : accounts) {
+            account.printAccountInfo();
         }
     }
 
@@ -205,37 +207,60 @@ public class Main {
     }
 
     private void deposit(Customer customer) {
-        String accountNumber = readNonEmpty("Account number: ");
+        Account account = selectCustomerAccount(customer, "Choose an account to deposit into:");
+        if (account == null) {
+            return;
+        }
         double amount = readFiniteDouble("Amount: ");
-        bankService.deposit(accountNumber, amount);
-        printOwnedAccountIfPresent(customer, accountNumber);
+        bankService.deposit(account.getAccountNumber(), amount);
+        account.printAccountInfo();
     }
 
     private void withdraw(Customer customer) {
-        String accountNumber = readNonEmpty("Account number: ");
+        Account account = selectCustomerAccount(customer, "Choose an account to withdraw from:");
+        if (account == null) {
+            return;
+        }
         double amount = readFiniteDouble("Amount: ");
-        bankService.withdraw(accountNumber, amount);
-        printOwnedAccountIfPresent(customer, accountNumber);
+        bankService.withdraw(account.getAccountNumber(), amount);
+        account.printAccountInfo();
     }
 
     private void transfer(Customer customer) {
-        String from = readNonEmpty("From account: ");
-        String to = readNonEmpty("To account: ");
+        Account sender = selectCustomerAccount(customer, "Choose the account to transfer from:");
+        if (sender == null) {
+            return;
+        }
+
+        List<Account> recipients = getAllAccounts();
+        recipients.remove(sender);
+        Account receiver = chooseAccount(
+                recipients,
+                "Choose the account to transfer to:",
+                "There are no other accounts to transfer to.",
+                false);
+        if (receiver == null) {
+            return;
+        }
+
         double amount = readFiniteDouble("Amount: ");
-        bankService.transferMoney(from, to, amount);
-        printOwnedAccountIfPresent(customer, from);
+        bankService.transferMoney(sender.getAccountNumber(), receiver.getAccountNumber(), amount);
+        sender.printAccountInfo();
     }
 
     private void payBill(Customer customer) {
-        String accountNumber = readNonEmpty("Account number: ");
+        Account account = selectCustomerAccount(customer, "Choose an account to pay from:");
+        if (account == null) {
+            return;
+        }
         String billType = readNonEmpty("Bill type: ");
         double amount = readFiniteDouble("Amount: ");
-        bankService.payBills(accountNumber, billType, amount);
-        printOwnedAccountIfPresent(customer, accountNumber);
+        bankService.payBills(account.getAccountNumber(), billType, amount);
+        account.printAccountInfo();
     }
 
     private void showCustomerHistory(Customer customer) {
-        Account account = findOwnedAccount(customer, readNonEmpty("Account number: "));
+        Account account = selectCustomerAccount(customer, "Choose an account to view:");
         if (account != null) {
             account.printHistory();
         }
@@ -327,20 +352,16 @@ public class Main {
     }
 
     private void findCustomerAsAdmin() {
-        int id = readInt("Customer ID: ");
-        Customer customer = adminService.adminFindCustomer(id);
+        Customer customer = selectCustomer();
         if (customer == null) {
-            System.out.println("Customer not found.");
             return;
         }
         customer.printCustomer();
     }
 
     private void viewAccountAsAdmin() {
-        String accountNumber = readNonEmpty("Account number: ");
-        Account account = adminService.adminFindAccount(accountNumber);
+        Account account = selectAdminAccount("Choose an account to view:");
         if (account == null) {
-            System.out.println("Account not found.");
             return;
         }
         account.printAccountInfo();
@@ -348,59 +369,163 @@ public class Main {
     }
 
     private void addMoneyAsAdmin() {
-        String accountNumber = readNonEmpty("Account number: ");
+        Account account = selectAdminAccount("Choose an account to add money to:");
+        if (account == null) {
+            return;
+        }
         double amount = readFiniteDouble("Amount: ");
-        if (adminService.adminAddMoney(accountNumber, amount)) {
+        if (adminService.adminAddMoney(account.getAccountNumber(), amount)) {
             System.out.println("Money added.");
+            account.printAccountInfo();
         }
     }
 
     private void removeMoneyAsAdmin() {
-        String accountNumber = readNonEmpty("Account number: ");
+        Account account = selectAdminAccount("Choose an account to withdraw from:");
+        if (account == null) {
+            return;
+        }
         double amount = readFiniteDouble("Amount: ");
-        adminService.adminRemoveMoney(accountNumber, amount);
+        if (adminService.adminRemoveMoney(account.getAccountNumber(), amount)) {
+            account.printAccountInfo();
+        }
     }
 
     private void setOverdraftLimitAsAdmin() {
-        String accountNumber = readNonEmpty("Account number: ");
+        Account account = selectCheckingAccount();
+        if (account == null) {
+            return;
+        }
         double limit = readFiniteDouble("New overdraft limit: ");
-        if (adminService.adminSetOverdraftLimit(accountNumber, limit)) {
+        if (adminService.adminSetOverdraftLimit(account.getAccountNumber(), limit)) {
             System.out.println("Overdraft limit updated.");
+            account.printAccountInfo();
         }
     }
 
     private void deleteAccountAsAdmin() {
-        String accountNumber = readNonEmpty("Account number: ");
+        Account account = selectAdminAccount("Choose an account to delete:");
+        if (account == null) {
+            return;
+        }
         if (confirm("Delete this account? (y/n): ")
-                && adminService.adminDeleteAccount(accountNumber)) {
+                && adminService.adminDeleteAccount(account.getAccountNumber())) {
             System.out.println("Account deleted.");
         }
     }
 
     private void deleteCustomerAsAdmin() {
-        int customerId = readInt("Customer ID: ");
+        Customer customer = selectCustomer();
+        if (customer == null) {
+            return;
+        }
         if (confirm("Delete this customer? (y/n): ")) {
-            adminService.adminDeleteCustomer(customerId);
+            adminService.adminDeleteCustomer(customer.getId());
         }
     }
 
-    private Account findOwnedAccount(Customer customer, String accountNumber) {
-        Account account = searchService.findAccount(accountNumber);
-        if (account == null) {
-            System.out.println("Account not found.");
-            return null;
-        }
-        if (account.getCustomer().getId() != customer.getId()) {
-            System.out.println("You do not own this account.");
-            return null;
-        }
-        return account;
+    private Account selectCustomerAccount(Customer customer, String prompt) {
+        return chooseAccount(
+                getCustomerAccounts(customer),
+                prompt,
+                "You do not have any accounts.");
     }
 
-    private void printOwnedAccountIfPresent(Customer customer, String accountNumber) {
-        Account account = searchService.findAccount(accountNumber);
-        if (account != null && account.getCustomer().getId() == customer.getId()) {
-            account.printAccountInfo();
+    private Account selectAdminAccount(String prompt) {
+        return chooseAccount(getAllAccounts(), prompt, "There are no accounts.");
+    }
+
+    private Account selectCheckingAccount() {
+        List<Account> checkingAccounts = new ArrayList<Account>();
+        for (Account account : getAllAccounts()) {
+            if (account instanceof CheckingAccount) {
+                checkingAccounts.add(account);
+            }
+        }
+        return chooseAccount(
+                checkingAccounts,
+                "Choose a checking account:",
+                "There are no checking accounts.");
+    }
+
+    private Customer selectCustomer() {
+        List<Customer> customers = new ArrayList<Customer>(CreateCustomer.getCustomers().values());
+        customers.sort(Comparator.comparingInt(Customer::getId));
+        if (customers.isEmpty()) {
+            System.out.println("There are no customers.");
+            return null;
+        }
+
+        System.out.println("Choose a customer:");
+        for (int i = 0; i < customers.size(); i++) {
+            Customer customer = customers.get(i);
+            System.out.println((i + 1) + ". " + customer.getName() + " (ID: " + customer.getId() + ")");
+        }
+        System.out.println("0. Cancel");
+
+        while (true) {
+            int choice = readInt("Select a customer: ");
+            if (choice == 0) {
+                return null;
+            }
+            if (choice > 0 && choice <= customers.size()) {
+                return customers.get(choice - 1);
+            }
+            System.out.println("Choose a number from the list.");
+        }
+    }
+
+    private List<Account> getCustomerAccounts(Customer customer) {
+        List<Account> accounts = new ArrayList<Account>();
+        for (Account account : CreateAccount.getAccounts().values()) {
+            if (account.getCustomer().getId() == customer.getId()) {
+                accounts.add(account);
+            }
+        }
+        accounts.sort(Comparator.comparing(Account::getAccountNumber));
+        return accounts;
+    }
+
+    private List<Account> getAllAccounts() {
+        List<Account> accounts = new ArrayList<Account>(CreateAccount.getAccounts().values());
+        accounts.sort(Comparator.comparing(Account::getAccountNumber));
+        return accounts;
+    }
+
+    private Account chooseAccount(List<Account> accounts, String prompt, String emptyMessage) {
+        return chooseAccount(accounts, prompt, emptyMessage, true);
+    }
+
+    private Account chooseAccount(List<Account> accounts, String prompt, String emptyMessage,
+            boolean showBalance) {
+        if (accounts.isEmpty()) {
+            System.out.println(emptyMessage);
+            return null;
+        }
+
+        System.out.println(prompt);
+        for (int i = 0; i < accounts.size(); i++) {
+            Account account = accounts.get(i);
+            System.out.print((i + 1) + ". ");
+            if (showBalance) {
+                account.printAccountInfo();
+            } else {
+                System.out.println(account.getAccountType() + " | No: "
+                        + account.getAccountNumber() + " | Owner: "
+                        + account.getCustomer().getName());
+            }
+        }
+        System.out.println("0. Cancel");
+
+        while (true) {
+            int choice = readInt("Select an account: ");
+            if (choice == 0) {
+                return null;
+            }
+            if (choice > 0 && choice <= accounts.size()) {
+                return accounts.get(choice - 1);
+            }
+            System.out.println("Choose a number from the list.");
         }
     }
 
