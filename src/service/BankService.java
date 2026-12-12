@@ -16,6 +16,10 @@ public class BankService {
             System.out.println("Account not found.");
             return;
         }
+        if (!isAccountOwnedByCurrentCustomer(account)) {
+            System.out.println("Nice Try. (You don't own this account)");
+            return;
+        }
         account.deposit(amount);
     }
 
@@ -36,13 +40,13 @@ public class BankService {
     public void transferMoney(String from, String to, double amount) {
         Account sender = searchService.findAccount(from);
         Account receiver = searchService.findAccount(to);
+        if (sender == null || receiver == null) {
+            System.out.println("Account not found.");
+            return;
+        }
         if (!isAccountOwnedByCurrentCustomer(sender))
         {
             System.out.println("Nice Try. (You don't own this account)");
-            return;
-        }
-        if (sender == null || receiver == null) {
-            System.out.println("Account not found.");
             return;
         }
 
@@ -71,13 +75,13 @@ public class BankService {
 
     public void payBills(String accountNumber, String billType, double price){
         Account pay = searchService.findAccount(accountNumber);
+        if(pay == null){
+            System.out.println("Account not found.");
+            return;
+        }
         if (!isAccountOwnedByCurrentCustomer(pay))
         {
             System.out.println("Nice Try. (You don't own this account)");
-            return;
-        }
-        if(pay == null){
-            System.out.println("Account not found.");
             return;
         }
 
