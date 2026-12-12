@@ -47,7 +47,7 @@ public class ServiceRequestQueue {
         else
         {
             Node current = head;
-            while (current.next != null && serviceRequest.getUrgency().ordinal() < current.next.serviceRequest.getUrgency().ordinal())
+            while (current.next != null && serviceRequest.getUrgency().ordinal() <= current.next.serviceRequest.getUrgency().ordinal())
             {
                 current = current.next;
             }
