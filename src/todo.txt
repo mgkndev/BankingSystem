@@ -6,7 +6,7 @@
  *    - Implement payBill(accountNumber, billType, amount) in BankService.
  * 
  * 2. Ownership & Security Check:
- *    - Verify account owner matches currentCustomer before withdraw, transferMoney, and payBill.
+ *    - Verify account owner matches currentCustomer before withdraw, transferMoney, and payBill. (later, at main)
  * 
  * 3. AdminService (Full Access):
  *    - Create new java file for service folder named AdminService.java
