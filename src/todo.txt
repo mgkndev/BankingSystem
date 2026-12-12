@@ -2,11 +2,15 @@
  * TODO LIST:
  * 
  * 1. Bill Payment:
- *    - Add BILL_PAYMENT to TransactionType enum.
- *    - Implement payBill(accountNumber, billType, amount) in BankService.
+ *    + Add BILL_PAYMENT to TransactionType enum.
+ *    + Implement payBill(accountNumber, billType, amount) in BankService.
  * 
  * 2. Ownership & Security Check:
+<<<<<<< HEAD
  *    - Verify account owner matches currentCustomer before withdraw, transferMoney, and payBill. (later, at main)
+=======
+ *   + Verify account owner matches currentCustomer before withdraw, transferMoney, and payBill.
+>>>>>>> 20c3df63fdfa3ea36888ebca241dd81559ea1db1
  * 
  * 3. AdminService (Full Access):
  *    - Create new java file for service folder named AdminService.java
