@@ -47,18 +47,45 @@ public class BankService {
             return;
         }
 
-        if (!sender.withdraw(amount)) {
+        if (!sender.send(amount)) {
             System.out.println("Transfer Failed.");
             return;
         }
 
-        if (!receiver.deposit(amount)) {
+        if (!receiver.recieve(amount)) {
             sender.deposit(amount);
             System.out.println("Transfer failed. Amount refunded.");
             return;
         }
-
         System.out.println("Transfer successful.");
+    }
+
+    public void payBills(String accountNumber, String billType, double price){
+        Account pay = searchService.findAccount(accountNumber);
+
+        if(pay == null){
+            System.out.println("Account not found.");
+            return;
+        }
+
+        if (price <= 0) {
+            System.out.println("Nice Try.");
+            return;
+        }
+
+        if(price > pay.getBalance()){
+            System.out.println("Insufficient funds");
+            return;
+        }
+
+        if(pay.payBill(price)){
+            System.out.println("payment successfull");
+        }else{
+            System.out.println("payment failed");
+        }
+        
+
+
     }
 
     public void addServiceRequest(Customer customer, String description, Urgency urgency) {

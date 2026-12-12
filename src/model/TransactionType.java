@@ -1,5 +1,5 @@
 package model;
 
 public enum TransactionType {
-    DEPOSIT,WITHDRAW,INTEREST,BILL
+    DEPOSIT,WITHDRAW,INTEREST,BILL,TRANSFER
 }

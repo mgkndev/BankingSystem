@@ -66,5 +66,52 @@ public abstract class Account implements Transactable {
         return true;
     }
 
+    @Override 
+    public boolean payBill(double amount){
+        if(amount > balance){
+            System.out.println("Insufficient Funds.");
+            return false;
+        }
+        if(amount <= 0){
+            System.out.println("Nice try.");
+            return false;
+        }
+        balance -= amount;
+        System.out.println("Successfully Paid " + amount);
+        System.out.println("Balance Left: " + getBalance());
+        history.addTransaction(new Transaction(TransactionType.BILL, amount, balance));
+        return true;
+    }
+
+    @Override
+    public boolean send(double amount){
+        if(amount > balance){
+            System.out.println("Insufficient Funds.");
+            return false;
+        }
+        if(amount <= 0){
+            System.out.println("Nice try.");
+            return false;
+        }
+        balance -= amount;
+        System.out.println("Successfully Sent " + amount);
+        System.out.println("Balance Left: " + getBalance());
+        history.addTransaction(new Transaction(TransactionType.TRANSFER, amount, balance));
+        return true;
+    }
+
+    @Override 
+    public boolean recieve(double amount){
+        if(amount <= 0){
+            System.out.println("Nice try.");
+            return false;
+        }
+        balance += amount;
+        System.out.println("Successfully Recieved " + amount);
+        System.out.println("New Balance: " + getBalance());
+        history.addTransaction(new Transaction(TransactionType.TRANSFER, amount, balance));
+        return true;
+    }
+
 
 }
