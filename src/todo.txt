@@ -19,7 +19,7 @@
  *
  * 2. Fix known problems.
  *    - Clear the old login state when a new customer or admin logs in.
- *    - Always process HIGH priority requests before MEDIUM and LOW requests.
+ *    - Always process HIGH priority requests before MEDIUM and LOW requests. // buna gerek yokmuymuş bişi dedinmi anında yapıyo zaten
  *    - If a transfer fails, return the sender's money and record the return correctly.
  *
  * 3. Make money handling safer.
