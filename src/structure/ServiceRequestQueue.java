@@ -40,7 +40,7 @@ public class ServiceRequestQueue {
     public void push(ServiceRequest serviceRequest)
     {
         Node newNode = new Node(serviceRequest);
-        if (isEmpty())
+        if (isEmpty() || serviceRequest.getUrgency().ordinal() > head.serviceRequest.getUrgency().ordinal())
         {
             head = newNode;
         }
