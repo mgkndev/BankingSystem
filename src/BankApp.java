@@ -22,6 +22,7 @@ import javafx.stage.Stage;
 import model.Account;
 import model.CheckingAccount;
 import model.Customer;
+import model.SavingsAccount;
 import model.ServiceRequest;
 import model.Transaction;
 import model.TransactionType;
@@ -169,7 +170,7 @@ public class BankApp extends Application {
         centerWrapper.setPadding(new Insets(30));
         root.setCenter(centerWrapper);
 
-        primaryStage.setScene(new Scene(root, 1100, 750));
+        primaryStage.setScene(new Scene(root, 1150, 780));
     }
 
     private void showCustomerDashboard(Customer customer) {
@@ -243,18 +244,34 @@ public class BankApp extends Application {
         cmbAccType.getItems().addAll("Checking Account", "Savings Account");
         cmbAccType.setValue("Checking Account");
 
-        TextField txtAccParam = createStyledTextField("Overdraft Limit / Interest Rate");
+        TextField txtAccParam = createStyledTextField("Default Limit: $500.00 (Bank Policy)");
+        txtAccParam.setDisable(true);
+
+        cmbAccType.setOnAction(e -> {
+            if (cmbAccType.getValue().startsWith("Checking")) {
+                txtAccParam.clear();
+                txtAccParam.setPromptText("Default Limit: $500.00 (Bank Policy)");
+                txtAccParam.setDisable(true);
+            } else {
+                txtAccParam.setDisable(false);
+                txtAccParam.setPromptText("Interest Rate (0 - 100%)");
+            }
+        });
+
         Button btnCreateAcc = createPrimaryButton("Open Account", "#16a34a");
 
         btnCreateAcc.setOnAction(e -> {
             try {
-                double val = Double.parseDouble(txtAccParam.getText().trim());
                 if (cmbAccType.getValue().startsWith("Checking")) {
-                    if (val < 0) { log("ERROR: Overdraft limit cannot be negative."); return; }
-                    String out = captureSystemOut(() -> accountCreator.openCheckingAccount(customer, val));
-                    log(out.isEmpty() ? "New Checking Account created." : out);
+                    double defaultBankLimit = 500.0;
+                    String out = captureSystemOut(() -> accountCreator.openCheckingAccount(customer, defaultBankLimit));
+                    log(out.isEmpty() ? "New Checking Account created with bank default overdraft limit ($500.00)." : out);
                 } else {
-                    if (val < 0 || val > 100) { log("ERROR: Interest rate must be between 0 and 100."); return; }
+                    double val = Double.parseDouble(txtAccParam.getText().trim());
+                    if (val < 0 || val > 100) {
+                        log("ERROR: Interest rate must be between 0 and 100.");
+                        return;
+                    }
                     String out = captureSystemOut(() -> accountCreator.openSavingsAccount(customer, val));
                     log(out.isEmpty() ? "New Savings Account created." : out);
                 }
@@ -491,33 +508,69 @@ public class BankApp extends Application {
         root.setCenter(contentArea);
         root.setBottom(createConsolePane());
 
-        primaryStage.setScene(new Scene(root, 1100, 750));
+        primaryStage.setScene(new Scene(root, 1150, 780));
     }
 
     private void showAdminDashboard() {
         BorderPane root = new BorderPane();
         root.setStyle("-fx-background-color: #f1f5f9;");
 
-        VBox content = new VBox(18);
-        content.setPadding(new Insets(20));
-
-        VBox queueCard = createWhiteCard("Live Priority Queue (Service Requests)");
-        VBox queueListContainer = new VBox(8);
-        queueListContainer.setPadding(new Insets(5));
-
-        ScrollPane queueScroll = new ScrollPane(queueListContainer);
-        queueScroll.setFitToWidth(true);
-        queueScroll.setPrefHeight(165);
-        queueScroll.setStyle("-fx-background-color: transparent;");
+        StackPane adminContent = new StackPane();
+        adminContent.setPadding(new Insets(20));
 
         ComboBox<String> cmbAllAccounts = createStyledComboBox(340);
         ComboBox<String> cmbAllCustomers = createStyledComboBox(340);
 
-        Runnable refreshAdminDropdowns = () -> {
+        TableView<Account> accTable = new TableView<>();
+        accTable.setPrefHeight(260);
+        accTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+        TableColumn<Account, String> colAccNo = new TableColumn<>("Account No");
+        colAccNo.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getAccountNumber()));
+
+        TableColumn<Account, String> colAccType = new TableColumn<>("Type");
+        colAccType.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getAccountType()));
+
+        TableColumn<Account, String> colAccOwner = new TableColumn<>("Owner");
+        colAccOwner.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getCustomer().getName() + " (ID: " + d.getValue().getCustomer().getId() + ")"));
+
+        TableColumn<Account, String> colAccBal = new TableColumn<>("Balance");
+        colAccBal.setCellValueFactory(d -> new SimpleStringProperty(String.format("$%.2f", d.getValue().getBalance())));
+
+        TableColumn<Account, String> colAccExtra = new TableColumn<>("Limit / Rate");
+        colAccExtra.setCellValueFactory(d -> {
+            Account a = d.getValue();
+            if (a instanceof CheckingAccount) {
+                return new SimpleStringProperty("Overdraft: $" + ((CheckingAccount) a).getOverdraftLimit());
+            } else if (a instanceof SavingsAccount) {
+                return new SimpleStringProperty("Interest: " + ((SavingsAccount) a).getInterestRate() + "%");
+            }
+            return new SimpleStringProperty("-");
+        });
+        accTable.getColumns().addAll(colAccNo, colAccType, colAccOwner, colAccBal, colAccExtra);
+
+        TableView<Customer> custTable = new TableView<>();
+        custTable.setPrefHeight(260);
+        custTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+        TableColumn<Customer, String> colCustId = new TableColumn<>("Customer ID");
+        colCustId.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().getId())));
+
+        TableColumn<Customer, String> colCustName = new TableColumn<>("Full Name");
+        colCustName.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
+
+        TableColumn<Customer, String> colCustAccCount = new TableColumn<>("Open Accounts");
+        colCustAccCount.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(getCustomerAccounts(d.getValue()).size())));
+
+        custTable.getColumns().addAll(colCustId, colCustName, colCustAccCount);
+
+        Runnable refreshAdminData = () -> {
             cmbAllAccounts.getItems().clear();
+            accTable.getItems().clear();
             List<Account> allAccounts = new ArrayList<>(CreateAccount.getAccounts().values());
             allAccounts.sort(Comparator.comparing(Account::getAccountNumber));
             for (Account acc : allAccounts) {
+                accTable.getItems().add(acc);
                 cmbAllAccounts.getItems().add(
                         acc.getAccountNumber() + " | " + acc.getAccountType() + " | " + acc.getCustomer().getName() + " ($" + String.format("%.2f", acc.getBalance()) + ")"
                 );
@@ -527,16 +580,28 @@ public class BankApp extends Application {
             }
 
             cmbAllCustomers.getItems().clear();
+            custTable.getItems().clear();
             List<Customer> allCustomers = new ArrayList<>(CreateCustomer.getCustomers().values());
             allCustomers.sort(Comparator.comparingInt(Customer::getId));
             for (Customer c : allCustomers) {
+                custTable.getItems().add(c);
                 cmbAllCustomers.getItems().add(c.getId() + " | " + c.getName());
             }
             if (!cmbAllCustomers.getItems().isEmpty()) {
                 cmbAllCustomers.getSelectionModel().selectFirst();
             }
         };
-        refreshAdminDropdowns.run();
+        refreshAdminData.run();
+
+        VBox pageQueue = new VBox(15);
+        VBox queueCard = createWhiteCard("Live Priority Queue (Service Requests)");
+        VBox queueListContainer = new VBox(8);
+        queueListContainer.setPadding(new Insets(5));
+
+        ScrollPane queueScroll = new ScrollPane(queueListContainer);
+        queueScroll.setFitToWidth(true);
+        queueScroll.setPrefHeight(280);
+        queueScroll.setStyle("-fx-background-color: transparent;");
 
         Runnable refreshQueueVisual = () -> {
             queueListContainer.getChildren().clear();
@@ -553,24 +618,22 @@ public class BankApp extends Application {
         };
         refreshQueueVisual.run();
 
-        HBox topButtons = new HBox(12);
+        HBox queueButtons = new HBox(12);
         Button btnProcessQueue = createPrimaryButton("Process Next Request (Pop Queue)", "#ea580c");
         Button btnRefreshQueue = createPrimaryButton("Refresh Queue", "#475569");
-        Button btnListCust = createPrimaryButton("Log All Customers", "#2563eb");
-        Button btnListAcc = createPrimaryButton("Log All Accounts", "#0284c7");
 
         btnProcessQueue.setOnAction(e -> {
             log(captureSystemOut(() -> adminService.adminProcessNextServiceRequest(bankService)));
             refreshQueueVisual.run();
         });
         btnRefreshQueue.setOnAction(e -> refreshQueueVisual.run());
-        btnListCust.setOnAction(e -> log(captureSystemOut(adminService::adminListCustomers)));
-        btnListAcc.setOnAction(e -> log(captureSystemOut(adminService::adminListAccounts)));
 
-        topButtons.getChildren().addAll(btnProcessQueue, btnRefreshQueue, btnListCust, btnListAcc);
-        queueCard.getChildren().addAll(topButtons, queueScroll);
+        queueButtons.getChildren().addAll(btnProcessQueue, btnRefreshQueue);
+        queueCard.getChildren().addAll(queueButtons, queueScroll);
+        pageQueue.getChildren().add(queueCard);
 
-        VBox manageCard = createWhiteCard("Account & Customer Management");
+        VBox pageManage = new VBox(15);
+        VBox manageCard = createWhiteCard("Account & Customer Controls");
         GridPane grid = new GridPane();
         grid.setHgap(12);
         grid.setVgap(12);
@@ -582,6 +645,7 @@ public class BankApp extends Application {
         Button btnAddMoney = createPrimaryButton("Add Funds", "#16a34a");
         Button btnRemoveMoney = createPrimaryButton("Remove Funds", "#dc2626");
         Button btnSetLimit = createPrimaryButton("Set Overdraft", "#7c3aed");
+        Button btnApplyInterest = createPrimaryButton("Apply Interest to All Savings", "#0284c7");
         Button btnDelAcc = createPrimaryButton("Delete Account", "#475569");
 
         btnAddMoney.setOnAction(e -> {
@@ -594,7 +658,7 @@ public class BankApp extends Application {
                     if (adminService.adminAddMoney(acc, val)) System.out.println("Added +" + val + " to " + acc);
                 }));
                 txtAmountOrLimit.clear();
-                refreshAdminDropdowns.run();
+                refreshAdminData.run();
             } catch (NumberFormatException ex) { log("ERROR: Please enter a valid amount."); }
         });
 
@@ -608,7 +672,7 @@ public class BankApp extends Application {
                     if (adminService.adminRemoveMoney(acc, val)) System.out.println("Removed -" + val + " from " + acc);
                 }));
                 txtAmountOrLimit.clear();
-                refreshAdminDropdowns.run();
+                refreshAdminData.run();
             } catch (NumberFormatException ex) { log("ERROR: Please enter a valid amount."); }
         });
 
@@ -618,12 +682,30 @@ public class BankApp extends Application {
             try {
                 String acc = selected.split(" ")[0];
                 double val = Double.parseDouble(txtAmountOrLimit.getText().trim());
+                if (val < 0 || val > 10000.0) {
+                    log("ERROR: Bank policy restricts overdraft limit between $0 and $10,000.");
+                    return;
+                }
                 log(captureSystemOut(() -> {
-                    if (adminService.adminSetOverdraftLimit(acc, val)) System.out.println("Updated overdraft limit for " + acc + " to " + val);
+                    if (adminService.adminSetOverdraftLimit(acc, val)) {
+                        System.out.println("Updated overdraft limit for " + acc + " to $" + val);
+                    }
                 }));
                 txtAmountOrLimit.clear();
-                refreshAdminDropdowns.run();
+                refreshAdminData.run();
             } catch (NumberFormatException ex) { log("ERROR: Please enter a valid limit."); }
+        });
+
+        btnApplyInterest.setOnAction(e -> {
+            int count = 0;
+            for (Account acc : CreateAccount.getAccounts().values()) {
+                if (acc instanceof SavingsAccount) {
+                    ((SavingsAccount) acc).addInterest();
+                    count++;
+                }
+            }
+            log(count > 0 ? "Applied interest to " + count + " Savings Account(s)." : "No Savings Accounts found.");
+            refreshAdminData.run();
         });
 
         btnDelAcc.setOnAction(e -> {
@@ -634,10 +716,10 @@ public class BankApp extends Application {
                 log(captureSystemOut(() -> {
                     if (adminService.adminDeleteAccount(acc)) System.out.println("Deleted account " + acc);
                 }));
-                refreshAdminDropdowns.run();
+                refreshAdminData.run();
             }
         });
-        accBtns.getChildren().addAll(btnAddMoney, btnRemoveMoney, btnSetLimit, btnDelAcc);
+        accBtns.getChildren().addAll(btnAddMoney, btnRemoveMoney, btnSetLimit, btnApplyInterest, btnDelAcc);
 
         Button btnDelCust = createPrimaryButton("Delete Customer", "#b91c1c");
         btnDelCust.setOnAction(e -> {
@@ -648,7 +730,7 @@ public class BankApp extends Application {
                 log(captureSystemOut(() -> {
                     if (adminService.adminDeleteCustomer(id)) System.out.println("Deleted customer ID: " + id);
                 }));
-                refreshAdminDropdowns.run();
+                refreshAdminData.run();
             }
         });
 
@@ -661,26 +743,53 @@ public class BankApp extends Application {
         grid.add(new HBox(10, cmbAllCustomers, btnDelCust), 1, 3);
 
         manageCard.getChildren().add(grid);
-        content.getChildren().addAll(queueCard, manageCard);
+        pageManage.getChildren().add(manageCard);
 
-        HBox topBar = new HBox();
-        topBar.setPadding(new Insets(15, 25, 15, 25));
-        topBar.setStyle("-fx-background-color: #0f172a;");
-        topBar.setAlignment(Pos.CENTER_LEFT);
-        Label title = new Label("🛡️ COREBANK ADMIN CONTROL CENTER");
-        title.setTextFill(Color.WHITE);
-        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
+        VBox pageTables = new VBox(15);
+        VBox tablesCard = createWhiteCard("System Records (Customers & Accounts)");
+        TabPane recordTabs = new TabPane();
+        recordTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        recordTabs.getTabs().addAll(
+                new Tab("All Accounts", accTable),
+                new Tab("All Customers", custTable)
+        );
+        tablesCard.getChildren().add(recordTabs);
+        pageTables.getChildren().add(tablesCard);
+
+        adminContent.getChildren().add(pageQueue);
+
+        VBox adminSidebar = new VBox(8);
+        adminSidebar.setPrefWidth(220);
+        adminSidebar.setPadding(new Insets(20, 12, 20, 12));
+        adminSidebar.setStyle("-fx-background-color: #0f172a;");
+
+        Label adminBadge = new Label("🛡️ ADMIN PANEL\nSystem Administrator");
+        adminBadge.setTextFill(Color.web("#e2e8f0"));
+        adminBadge.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
+        adminBadge.setPadding(new Insets(0, 0, 15, 8));
+
+        Button navQueue = createSidebarButton("🚨  Priority Queue");
+        Button navManage = createSidebarButton("⚙️  Account Controls");
+        Button navRecords = createSidebarButton("📊  System Records");
+
+        navQueue.setOnAction(e -> { refreshQueueVisual.run(); adminContent.getChildren().setAll(pageQueue); });
+        navManage.setOnAction(e -> { refreshAdminData.run(); adminContent.getChildren().setAll(pageManage); });
+        navRecords.setOnAction(e -> { refreshAdminData.run(); adminContent.getChildren().setAll(pageTables); });
+
         Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        Button btnLogout = createPrimaryButton("Log Out", "#ef4444");
-        btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
-        topBar.getChildren().addAll(title, spacer, btnLogout);
+        VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        root.setTop(topBar);
-        root.setCenter(content);
+        Button btnLogout = createPrimaryButton("Log Out", "#ef4444");
+        btnLogout.setMaxWidth(Double.MAX_VALUE);
+        btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
+
+        adminSidebar.getChildren().addAll(adminBadge, new Separator(), navQueue, navManage, navRecords, spacer, btnLogout);
+
+        root.setLeft(adminSidebar);
+        root.setCenter(adminContent);
         root.setBottom(createConsolePane());
 
-        primaryStage.setScene(new Scene(root, 1100, 750));
+        primaryStage.setScene(new Scene(root, 1150, 780));
     }
 
     private void selectMatchingAccount(ComboBox<String> cmb, String previousSelection) {
@@ -796,6 +905,12 @@ public class BankApp extends Application {
             lblLimit.setFont(Font.font("Segoe UI", 11));
             lblLimit.setTextFill(Color.web("#64748b"));
             card.getChildren().add(lblLimit);
+        } else if (acc instanceof SavingsAccount) {
+            double rate = ((SavingsAccount) acc).getInterestRate();
+            Label lblRate = new Label("Interest Rate: " + rate + "%");
+            lblRate.setFont(Font.font("Segoe UI", 11));
+            lblRate.setTextFill(Color.web("#64748b"));
+            card.getChildren().add(lblRate);
         }
         return card;
     }

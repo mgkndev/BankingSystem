@@ -3,6 +3,8 @@ package model;
 public class CheckingAccount extends Account {
     private double overdraftLimit;
 
+    private final double MAX_OVERDRAFT_LIMIT = 10000.0;
+
     public CheckingAccount(Customer customer, String accountNumber) {
         super(customer, accountNumber);
         this.overdraftLimit = 500.0;
@@ -10,9 +12,9 @@ public class CheckingAccount extends Account {
 
     public CheckingAccount(Customer customer, String accountNumber, double overdraftLimit) {
         super(customer, accountNumber);
-        if (!Double.isFinite(overdraftLimit) || overdraftLimit < 0) {
-        throw new IllegalArgumentException("Nice try. (Overdraft limit cannot be negative and must be finite)");
-        } 
+        if (!Double.isFinite(overdraftLimit) || overdraftLimit < 0 || overdraftLimit > MAX_OVERDRAFT_LIMIT) {
+            throw new IllegalArgumentException("Overdraft limit must be between 0 and " + MAX_OVERDRAFT_LIMIT);
+        }
         this.overdraftLimit = overdraftLimit;
         
     }
@@ -22,8 +24,8 @@ public class CheckingAccount extends Account {
     }
 
     public void setOverdraftLimit(double overdraftLimit) {
-        if(!Double.isFinite(overdraftLimit) || overdraftLimit < 0){
-            throw new IllegalArgumentException("Nice try. (Overdraft limit cannot be negative and must be finite)");
+        if (!Double.isFinite(overdraftLimit) || overdraftLimit < 0 || overdraftLimit > MAX_OVERDRAFT_LIMIT) {
+            throw new IllegalArgumentException("Overdraft limit must be between 0 and " + MAX_OVERDRAFT_LIMIT);
         }
         this.overdraftLimit = overdraftLimit;
     }
