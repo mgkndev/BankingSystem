@@ -628,14 +628,15 @@ public class BankApp extends Application {
         grid.setHgap(12);
         grid.setVgap(12);
 
-        TextField txtAmountOrLimit = createStyledTextField("Amount or Overdraft Limit");
-        txtAmountOrLimit.setPrefWidth(340);
+        TextField txtAmountOrLimit = createStyledTextField("Amount, Overdraft Limit, or Interest Rate (%)");
+        txtAmountOrLimit.setPrefWidth(360);
 
         HBox accBtns = new HBox(10);
         Button btnAddMoney = createPrimaryButton("Add Funds", "#16a34a");
         Button btnRemoveMoney = createPrimaryButton("Remove Funds", "#dc2626");
         Button btnSetLimit = createPrimaryButton("Set Overdraft", "#7c3aed");
-        Button btnApplyInterest = createPrimaryButton("Apply Interest to All Savings", "#0284c7");
+        Button btnSetInterest = createPrimaryButton("Set Interest Rate", "#0d9488");
+        Button btnApplyInterest = createPrimaryButton("Apply Interest", "#0284c7");
         Button btnDelAcc = createPrimaryButton("Delete Account", "#475569");
 
         btnAddMoney.setOnAction(e -> {
@@ -686,6 +687,28 @@ public class BankApp extends Application {
             } catch (NumberFormatException ex) { log("ERROR: Please enter a valid limit."); }
         });
 
+        btnSetInterest.setOnAction(e -> {
+            String selected = cmbAllAccounts.getValue();
+            if (selected == null) { log("ERROR: No account selected."); return; }
+            try {
+                String accNo = selected.split(" ")[0];
+                double rate = Double.parseDouble(txtAmountOrLimit.getText().trim());
+                if (rate <= 0 || rate > 25.0) {
+                    log("ERROR: Bank policy restricts interest rate between 0.1% and 25.0%.");
+                    return;
+                }
+                Account account = CreateAccount.getAccounts().get(accNo);
+                if (!(account instanceof SavingsAccount)) {
+                    log("ERROR: Interest rate can only be changed for Savings Accounts.");
+                    return;
+                }
+                ((SavingsAccount) account).setInterestRate(rate);
+                log("Updated interest rate for " + accNo + " to " + rate + "%");
+                txtAmountOrLimit.clear();
+                refreshAdminData.run();
+            } catch (NumberFormatException ex) { log("ERROR: Please enter a valid interest rate."); }
+        });
+
         btnApplyInterest.setOnAction(e -> {
             int count = 0;
             for (Account acc : CreateAccount.getAccounts().values()) {
@@ -709,7 +732,7 @@ public class BankApp extends Application {
                 refreshAdminData.run();
             }
         });
-        accBtns.getChildren().addAll(btnAddMoney, btnRemoveMoney, btnSetLimit, btnApplyInterest, btnDelAcc);
+        accBtns.getChildren().addAll(btnAddMoney, btnRemoveMoney, btnSetLimit, btnSetInterest, btnApplyInterest, btnDelAcc);
 
         Button btnDelCust = createPrimaryButton("Delete Customer", "#b91c1c");
         btnDelCust.setOnAction(e -> {
