@@ -240,48 +240,38 @@ public class BankApp extends Application {
         HBox openAccRow = new HBox(12);
         openAccRow.setAlignment(Pos.CENTER_LEFT);
 
-        ComboBox<String> cmbAccType = createStyledComboBox(200);
+        ComboBox<String> cmbAccType = createStyledComboBox(240);
         cmbAccType.getItems().addAll("Checking Account", "Savings Account");
         cmbAccType.setValue("Checking Account");
 
-        TextField txtAccParam = createStyledTextField("Default Limit: $500.00 (Bank Policy)");
-        txtAccParam.setDisable(true);
+        Label lblPolicyInfo = new Label("Bank Policy: $500.00 default overdraft limit (Managed by Admin)");
+        lblPolicyInfo.setFont(Font.font("Segoe UI", 12));
+        lblPolicyInfo.setTextFill(Color.web("#64748b"));
 
         cmbAccType.setOnAction(e -> {
             if (cmbAccType.getValue().startsWith("Checking")) {
-                txtAccParam.clear();
-                txtAccParam.setPromptText("Default Limit: $500.00 (Bank Policy)");
-                txtAccParam.setDisable(true);
+                lblPolicyInfo.setText("Bank Policy: $500.00 default overdraft limit (Managed by Admin)");
             } else {
-                txtAccParam.setDisable(false);
-                txtAccParam.setPromptText("Interest Rate (0 - 100%)");
+                lblPolicyInfo.setText("Bank Policy: 5.0% default annual interest rate (Managed by Admin)");
             }
         });
 
         Button btnCreateAcc = createPrimaryButton("Open Account", "#16a34a");
 
         btnCreateAcc.setOnAction(e -> {
-            try {
-                if (cmbAccType.getValue().startsWith("Checking")) {
-                    double defaultBankLimit = 500.0;
-                    String out = captureSystemOut(() -> accountCreator.openCheckingAccount(customer, defaultBankLimit));
-                    log(out.isEmpty() ? "New Checking Account created with bank default overdraft limit ($500.00)." : out);
-                } else {
-                    double val = Double.parseDouble(txtAccParam.getText().trim());
-                    if (val < 0 || val > 100) {
-                        log("ERROR: Interest rate must be between 0 and 100.");
-                        return;
-                    }
-                    String out = captureSystemOut(() -> accountCreator.openSavingsAccount(customer, val));
-                    log(out.isEmpty() ? "New Savings Account created." : out);
-                }
-                txtAccParam.clear();
-                refreshDashboardData.run();
-            } catch (NumberFormatException ex) {
-                log("ERROR: Please enter a valid numeric value.");
+            if (cmbAccType.getValue().startsWith("Checking")) {
+                double defaultOverdraft = 500.0;
+                String out = captureSystemOut(() -> accountCreator.openCheckingAccount(customer, defaultOverdraft));
+                log(out.isEmpty() ? "New Checking Account created with default $500.00 overdraft limit." : out);
+            } else {
+                double defaultInterest = 5.0;
+                String out = captureSystemOut(() -> accountCreator.openSavingsAccount(customer, defaultInterest));
+                log(out.isEmpty() ? "New Savings Account created with default 5.0% interest rate." : out);
             }
+            refreshDashboardData.run();
         });
-        openAccRow.getChildren().addAll(cmbAccType, txtAccParam, btnCreateAcc);
+
+        openAccRow.getChildren().addAll(cmbAccType, btnCreateAcc, lblPolicyInfo);
         openAccCard.getChildren().add(openAccRow);
         pageAccounts.getChildren().addAll(createFieldLabel("Active Accounts"), accountCardsContainer, openAccCard);
 

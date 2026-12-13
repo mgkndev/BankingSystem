@@ -3,11 +3,12 @@ package model;
 public class CheckingAccount extends Account {
     private double overdraftLimit;
 
-    private final double MAX_OVERDRAFT_LIMIT = 10000.0;
+    public static final double MAX_OVERDRAFT_LIMIT = 10000.0;
+    public static final double DEFAULT_OVERDRAFT_LIMIT = 500;
 
     public CheckingAccount(Customer customer, String accountNumber) {
         super(customer, accountNumber);
-        this.overdraftLimit = 500.0;
+        this.overdraftLimit = DEFAULT_OVERDRAFT_LIMIT;
     }
 
     public CheckingAccount(Customer customer, String accountNumber, double overdraftLimit) {

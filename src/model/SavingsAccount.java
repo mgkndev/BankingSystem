@@ -2,15 +2,21 @@ package model;
 
 public class SavingsAccount extends Account implements InterestBearing {
     private double interestRate;
+    public static final double MAX_INTEREST_RATE = 25.0;
+    public static final double DEFAULT_INTEREST_RATE = 5.0;
+
     public SavingsAccount(Customer customer, String accountNumber)
     {
         super(customer, accountNumber);
-        interestRate = 5.0;
+        interestRate = DEFAULT_INTEREST_RATE;
     }
     public SavingsAccount(Customer customer, String accountNumber, double interestRate)
     {
         super(customer, accountNumber);
-        this.interestRate = Math.min(100.0, Math.max(0.0, interestRate));
+        if (!Double.isFinite(interestRate) || interestRate <= 0 || interestRate > MAX_INTEREST_RATE) {
+            throw new IllegalArgumentException("Interest rate must be between 0.1% and " + MAX_INTEREST_RATE + "%");
+        }
+        this.interestRate = interestRate;
     }
 
     public double getInterestRate() {
@@ -19,7 +25,10 @@ public class SavingsAccount extends Account implements InterestBearing {
 
     public void setInterestRate(double interestRate)
     {
-        this.interestRate = Math.min(100.0, Math.max(0.0, interestRate));
+        if (!Double.isFinite(interestRate) || interestRate <= 0 || interestRate > MAX_INTEREST_RATE) {
+            throw new IllegalArgumentException("Interest rate must be between 0.1% and " + MAX_INTEREST_RATE + "%");
+        }
+        this.interestRate = interestRate;
     }
 
     @Override
