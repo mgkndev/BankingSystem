@@ -4,6 +4,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 import javafx.application.Application;
 import javafx.beans.property.SimpleStringProperty;
@@ -179,12 +180,39 @@ public class BankApp extends Application {
         contentArea.setPadding(new Insets(25));
 
         HBox accountCardsContainer = new HBox(15);
-        ComboBox<String> cmbActiveAccount = new ComboBox<>();
-        cmbActiveAccount.setStyle("-fx-font-size: 13px; -fx-background-color: white; -fx-border-color: #cbd5e1; -fx-border-radius: 6;");
+        ComboBox<String> cmbOpAccount = createStyledComboBox(320);
+        ComboBox<String> cmbHistAccount = createStyledComboBox(320);
+        ComboBox<String> cmbRecipientAccount = createStyledComboBox(320);
+        cmbRecipientAccount.setPromptText("No other accounts available");
+
+        Runnable refreshRecipientList = () -> {
+            cmbRecipientAccount.getItems().clear();
+            String selectedSource = cmbOpAccount.getValue();
+            String sourceAccNo = selectedSource != null ? selectedSource.split(" ")[0] : "";
+
+            List<Account> allAccounts = new ArrayList<>(CreateAccount.getAccounts().values());
+            allAccounts.sort(Comparator.comparing(Account::getAccountNumber));
+
+            for (Account acc : allAccounts) {
+                if (!acc.getAccountNumber().equals(sourceAccNo)) {
+                    cmbRecipientAccount.getItems().add(
+                            acc.getAccountNumber() + " | " + acc.getAccountType() + " (" + acc.getCustomer().getName() + ")"
+                    );
+                }
+            }
+            if (!cmbRecipientAccount.getItems().isEmpty()) {
+                cmbRecipientAccount.getSelectionModel().selectFirst();
+            }
+        };
 
         Runnable refreshDashboardData = () -> {
             accountCardsContainer.getChildren().clear();
-            cmbActiveAccount.getItems().clear();
+            String prevOp = cmbOpAccount.getValue();
+            String prevHist = cmbHistAccount.getValue();
+
+            cmbOpAccount.getItems().clear();
+            cmbHistAccount.getItems().clear();
+
             List<Account> myAccounts = getCustomerAccounts(customer);
 
             if (myAccounts.isEmpty()) {
@@ -194,10 +222,15 @@ public class BankApp extends Application {
             } else {
                 for (Account acc : myAccounts) {
                     accountCardsContainer.getChildren().add(createAccountSummaryCard(acc));
-                    cmbActiveAccount.getItems().add(acc.getAccountNumber() + " | " + acc.getAccountType());
+                    String itemLabel = acc.getAccountNumber() + " | " + acc.getAccountType() + " ($" + String.format("%.2f", acc.getBalance()) + ")";
+                    cmbOpAccount.getItems().add(itemLabel);
+                    cmbHistAccount.getItems().add(itemLabel);
                 }
-                cmbActiveAccount.getSelectionModel().selectFirst();
+
+                selectMatchingAccount(cmbOpAccount, prevOp);
+                selectMatchingAccount(cmbHistAccount, prevHist);
             }
+            refreshRecipientList.run();
         };
         refreshDashboardData.run();
 
@@ -206,10 +239,9 @@ public class BankApp extends Application {
         HBox openAccRow = new HBox(12);
         openAccRow.setAlignment(Pos.CENTER_LEFT);
 
-        ComboBox<String> cmbAccType = new ComboBox<>();
+        ComboBox<String> cmbAccType = createStyledComboBox(200);
         cmbAccType.getItems().addAll("Checking Account", "Savings Account");
         cmbAccType.setValue("Checking Account");
-        cmbAccType.setStyle("-fx-font-size: 13px;");
 
         TextField txtAccParam = createStyledTextField("Overdraft Limit / Interest Rate");
         Button btnCreateAcc = createPrimaryButton("Open Account", "#16a34a");
@@ -244,8 +276,12 @@ public class BankApp extends Application {
         opGrid.setVgap(14);
 
         TextField txtAmount = createStyledTextField("Amount ($)");
-        TextField txtTargetAcc = createStyledTextField("Recipient Account No (For Transfer)");
-        TextField txtBillType = createStyledTextField("Bill Type (Electricity, Water, Internet...)");
+        txtAmount.setPrefWidth(320);
+
+        ComboBox<String> cmbBillType = createStyledComboBox(320);
+        cmbBillType.setEditable(true);
+        cmbBillType.getItems().addAll("Electricity", "Water", "Internet", "Natural Gas", "Mobile Phone");
+        cmbBillType.setValue("Electricity");
 
         HBox actionButtons = new HBox(10);
         Button btnDeposit = createPrimaryButton("Deposit", "#16a34a");
@@ -253,46 +289,53 @@ public class BankApp extends Application {
         Button btnTransfer = createPrimaryButton("Transfer", "#2563eb");
         Button btnPayBill = createPrimaryButton("Pay Bill", "#d97706");
 
-        btnDeposit.setOnAction(e -> runAccountOperation(cmbActiveAccount, txtAmount, (accNo, amt) -> {
+        btnDeposit.setOnAction(e -> runAccountOperation(cmbOpAccount, txtAmount, (accNo, amt) -> {
             String out = captureSystemOut(() -> bankService.deposit(accNo, amt));
             log(out.isEmpty() ? "Deposited +" + amt + " to " + accNo : out);
             refreshDashboardData.run();
         }));
 
-        btnWithdraw.setOnAction(e -> runAccountOperation(cmbActiveAccount, txtAmount, (accNo, amt) -> {
+        btnWithdraw.setOnAction(e -> runAccountOperation(cmbOpAccount, txtAmount, (accNo, amt) -> {
             String out = captureSystemOut(() -> bankService.withdraw(accNo, amt));
             log(out.isEmpty() ? "Withdrew -" + amt + " from " + accNo : out);
             refreshDashboardData.run();
         }));
 
-        btnTransfer.setOnAction(e -> runAccountOperation(cmbActiveAccount, txtAmount, (accNo, amt) -> {
-            String target = txtTargetAcc.getText().trim();
-            if (target.isEmpty()) { log("ERROR: Please enter recipient account number."); return; }
-            String out = captureSystemOut(() -> bankService.transferMoney(accNo, target, amt));
-            log(out.isEmpty() ? "Transferred " + amt + " from " + accNo + " to " + target : out);
-            txtTargetAcc.clear();
+        btnTransfer.setOnAction(e -> runAccountOperation(cmbOpAccount, txtAmount, (accNo, amt) -> {
+            String selectedRecipient = cmbRecipientAccount.getValue();
+            if (selectedRecipient == null || selectedRecipient.isEmpty()) {
+                log("ERROR: No recipient account available.");
+                return;
+            }
+            String targetAccNo = selectedRecipient.split(" ")[0];
+            String out = captureSystemOut(() -> bankService.transferMoney(accNo, targetAccNo, amt));
+            log(out.isEmpty() ? "Transferred " + amt + " from " + accNo + " to " + targetAccNo : out);
             refreshDashboardData.run();
         }));
 
-        btnPayBill.setOnAction(e -> runAccountOperation(cmbActiveAccount, txtAmount, (accNo, amt) -> {
-            String bill = txtBillType.getText().trim();
-            if (bill.isEmpty()) { log("ERROR: Please enter bill type."); return; }
+        btnPayBill.setOnAction(e -> runAccountOperation(cmbOpAccount, txtAmount, (accNo, amt) -> {
+            String bill = cmbBillType.getEditor().getText().trim();
+            if (bill.isEmpty()) {
+                log("ERROR: Please select or enter a bill type.");
+                return;
+            }
             String out = captureSystemOut(() -> bankService.payBills(accNo, bill, amt));
             log(out.isEmpty() ? "Paid " + bill + " bill (" + amt + ")." : out);
-            txtBillType.clear();
             refreshDashboardData.run();
         }));
+
+        cmbOpAccount.setOnAction(e -> refreshRecipientList.run());
 
         actionButtons.getChildren().addAll(btnDeposit, btnWithdraw, btnTransfer, btnPayBill);
 
         opGrid.add(createFieldLabel("Source Account:"), 0, 0);
-        opGrid.add(cmbActiveAccount, 1, 0);
+        opGrid.add(cmbOpAccount, 1, 0);
         opGrid.add(createFieldLabel("Amount ($):"), 0, 1);
         opGrid.add(txtAmount, 1, 1);
-        opGrid.add(createFieldLabel("Recipient Account No:"), 0, 2);
-        opGrid.add(txtTargetAcc, 1, 2);
+        opGrid.add(createFieldLabel("Recipient Account:"), 0, 2);
+        opGrid.add(cmbRecipientAccount, 1, 2);
         opGrid.add(createFieldLabel("Bill Type:"), 0, 3);
-        opGrid.add(txtBillType, 1, 3);
+        opGrid.add(cmbBillType, 1, 3);
         opGrid.add(actionButtons, 1, 4);
 
         opCard.getChildren().add(opGrid);
@@ -333,7 +376,7 @@ public class BankApp extends Application {
             linkedListChainBox.getChildren().clear();
             txTable.getItems().clear();
 
-            String sel = cmbActiveAccount.getValue();
+            String sel = cmbHistAccount.getValue();
             if (sel == null) {
                 linkedListChainBox.getChildren().add(new Label("No account available to display."));
                 return;
@@ -378,9 +421,9 @@ public class BankApp extends Application {
 
         Button btnRefreshHistory = createPrimaryButton("Visualize Linked List", "#0284c7");
         btnRefreshHistory.setOnAction(e -> renderLinkedListVisual.run());
-        cmbActiveAccount.setOnAction(e -> renderLinkedListVisual.run());
+        cmbHistAccount.setOnAction(e -> renderLinkedListVisual.run());
 
-        HBox histHeader = new HBox(12, createFieldLabel("Select Account:"), cmbActiveAccount, btnRefreshHistory);
+        HBox histHeader = new HBox(12, createFieldLabel("Select Account:"), cmbHistAccount, btnRefreshHistory);
         histHeader.setAlignment(Pos.CENTER_LEFT);
 
         histCard.getChildren().addAll(
@@ -399,6 +442,7 @@ public class BankApp extends Application {
         ComboBox<Urgency> cmbUrgency = new ComboBox<>();
         cmbUrgency.getItems().addAll(Urgency.LOW, Urgency.MEDIUM, Urgency.HIGH);
         cmbUrgency.setValue(Urgency.MEDIUM);
+        cmbUrgency.setPrefHeight(36);
 
         Button btnSendReq = createPrimaryButton("Push Request to Queue", "#7c3aed");
         btnSendReq.setOnAction(e -> {
@@ -466,6 +510,34 @@ public class BankApp extends Application {
         queueScroll.setPrefHeight(165);
         queueScroll.setStyle("-fx-background-color: transparent;");
 
+        ComboBox<String> cmbAllAccounts = createStyledComboBox(340);
+        ComboBox<String> cmbAllCustomers = createStyledComboBox(340);
+
+        Runnable refreshAdminDropdowns = () -> {
+            cmbAllAccounts.getItems().clear();
+            List<Account> allAccounts = new ArrayList<>(CreateAccount.getAccounts().values());
+            allAccounts.sort(Comparator.comparing(Account::getAccountNumber));
+            for (Account acc : allAccounts) {
+                cmbAllAccounts.getItems().add(
+                        acc.getAccountNumber() + " | " + acc.getAccountType() + " | " + acc.getCustomer().getName() + " ($" + String.format("%.2f", acc.getBalance()) + ")"
+                );
+            }
+            if (!cmbAllAccounts.getItems().isEmpty()) {
+                cmbAllAccounts.getSelectionModel().selectFirst();
+            }
+
+            cmbAllCustomers.getItems().clear();
+            List<Customer> allCustomers = new ArrayList<>(CreateCustomer.getCustomers().values());
+            allCustomers.sort(Comparator.comparingInt(Customer::getId));
+            for (Customer c : allCustomers) {
+                cmbAllCustomers.getItems().add(c.getId() + " | " + c.getName());
+            }
+            if (!cmbAllCustomers.getItems().isEmpty()) {
+                cmbAllCustomers.getSelectionModel().selectFirst();
+            }
+        };
+        refreshAdminDropdowns.run();
+
         Runnable refreshQueueVisual = () -> {
             queueListContainer.getChildren().clear();
             List<ServiceRequest> requests = bankService.getPendingRequests();
@@ -501,10 +573,10 @@ public class BankApp extends Application {
         VBox manageCard = createWhiteCard("Account & Customer Management");
         GridPane grid = new GridPane();
         grid.setHgap(12);
-        grid.setVgap(10);
+        grid.setVgap(12);
 
-        TextField txtAccNo = createStyledTextField("Target Account No");
         TextField txtAmountOrLimit = createStyledTextField("Amount or Overdraft Limit");
+        txtAmountOrLimit.setPrefWidth(340);
 
         HBox accBtns = new HBox(10);
         Button btnAddMoney = createPrimaryButton("Add Funds", "#16a34a");
@@ -513,59 +585,80 @@ public class BankApp extends Application {
         Button btnDelAcc = createPrimaryButton("Delete Account", "#475569");
 
         btnAddMoney.setOnAction(e -> {
+            String selected = cmbAllAccounts.getValue();
+            if (selected == null) { log("ERROR: No account selected."); return; }
             try {
-                String acc = txtAccNo.getText().trim();
+                String acc = selected.split(" ")[0];
                 double val = Double.parseDouble(txtAmountOrLimit.getText().trim());
                 log(captureSystemOut(() -> {
                     if (adminService.adminAddMoney(acc, val)) System.out.println("Added +" + val + " to " + acc);
                 }));
+                txtAmountOrLimit.clear();
+                refreshAdminDropdowns.run();
             } catch (NumberFormatException ex) { log("ERROR: Please enter a valid amount."); }
         });
 
         btnRemoveMoney.setOnAction(e -> {
+            String selected = cmbAllAccounts.getValue();
+            if (selected == null) { log("ERROR: No account selected."); return; }
             try {
-                String acc = txtAccNo.getText().trim();
+                String acc = selected.split(" ")[0];
                 double val = Double.parseDouble(txtAmountOrLimit.getText().trim());
                 log(captureSystemOut(() -> {
                     if (adminService.adminRemoveMoney(acc, val)) System.out.println("Removed -" + val + " from " + acc);
                 }));
+                txtAmountOrLimit.clear();
+                refreshAdminDropdowns.run();
             } catch (NumberFormatException ex) { log("ERROR: Please enter a valid amount."); }
         });
 
         btnSetLimit.setOnAction(e -> {
+            String selected = cmbAllAccounts.getValue();
+            if (selected == null) { log("ERROR: No account selected."); return; }
             try {
-                String acc = txtAccNo.getText().trim();
+                String acc = selected.split(" ")[0];
                 double val = Double.parseDouble(txtAmountOrLimit.getText().trim());
                 log(captureSystemOut(() -> {
                     if (adminService.adminSetOverdraftLimit(acc, val)) System.out.println("Updated overdraft limit for " + acc + " to " + val);
                 }));
+                txtAmountOrLimit.clear();
+                refreshAdminDropdowns.run();
             } catch (NumberFormatException ex) { log("ERROR: Please enter a valid limit."); }
         });
 
         btnDelAcc.setOnAction(e -> {
-            String acc = txtAccNo.getText().trim();
-            log(captureSystemOut(() -> {
-                if (adminService.adminDeleteAccount(acc)) System.out.println("Deleted account " + acc);
-            }));
+            String selected = cmbAllAccounts.getValue();
+            if (selected == null) { log("ERROR: No account selected."); return; }
+            String acc = selected.split(" ")[0];
+            if (confirmAction("Delete Account", "Are you sure you want to permanently delete account " + acc + "?")) {
+                log(captureSystemOut(() -> {
+                    if (adminService.adminDeleteAccount(acc)) System.out.println("Deleted account " + acc);
+                }));
+                refreshAdminDropdowns.run();
+            }
         });
         accBtns.getChildren().addAll(btnAddMoney, btnRemoveMoney, btnSetLimit, btnDelAcc);
 
-        TextField txtCustId = createStyledTextField("Customer ID to Delete");
         Button btnDelCust = createPrimaryButton("Delete Customer", "#b91c1c");
         btnDelCust.setOnAction(e -> {
-            try {
-                int id = Integer.parseInt(txtCustId.getText().trim());
-                log(captureSystemOut(() -> adminService.adminDeleteCustomer(id)));
-            } catch (NumberFormatException ex) { log("ERROR: Please enter a valid Customer ID."); }
+            String selected = cmbAllCustomers.getValue();
+            if (selected == null) { log("ERROR: No customer selected."); return; }
+            int id = Integer.parseInt(selected.split(" ")[0]);
+            if (confirmAction("Delete Customer", "Are you sure you want to delete customer " + selected + "?")) {
+                log(captureSystemOut(() -> {
+                    if (adminService.adminDeleteCustomer(id)) System.out.println("Deleted customer ID: " + id);
+                }));
+                refreshAdminDropdowns.run();
+            }
         });
 
-        grid.add(createFieldLabel("Account Number:"), 0, 0);
-        grid.add(txtAccNo, 1, 0);
+        grid.add(createFieldLabel("Select Account:"), 0, 0);
+        grid.add(cmbAllAccounts, 1, 0);
         grid.add(createFieldLabel("Amount / Limit:"), 0, 1);
         grid.add(txtAmountOrLimit, 1, 1);
         grid.add(accBtns, 1, 2);
-        grid.add(createFieldLabel("Delete Customer:"), 0, 3);
-        grid.add(new HBox(10, txtCustId, btnDelCust), 1, 3);
+        grid.add(createFieldLabel("Select Customer:"), 0, 3);
+        grid.add(new HBox(10, cmbAllCustomers, btnDelCust), 1, 3);
 
         manageCard.getChildren().add(grid);
         content.getChildren().addAll(queueCard, manageCard);
@@ -588,6 +681,20 @@ public class BankApp extends Application {
         root.setBottom(createConsolePane());
 
         primaryStage.setScene(new Scene(root, 1100, 750));
+    }
+
+    private void selectMatchingAccount(ComboBox<String> cmb, String previousSelection) {
+        if (cmb.getItems().isEmpty()) return;
+        if (previousSelection != null) {
+            String prevAccNo = previousSelection.split(" ")[0];
+            for (String item : cmb.getItems()) {
+                if (item.startsWith(prevAccNo + " ")) {
+                    cmb.setValue(item);
+                    return;
+                }
+            }
+        }
+        cmb.getSelectionModel().selectFirst();
     }
 
     private VBox createLinkedListNodeCard(Transaction tx, boolean isHead) {
@@ -707,6 +814,14 @@ public class BankApp extends Application {
         return card;
     }
 
+    private ComboBox<String> createStyledComboBox(double width) {
+        ComboBox<String> cmb = new ComboBox<>();
+        cmb.setPrefWidth(width);
+        cmb.setPrefHeight(36);
+        cmb.setStyle("-fx-font-size: 13px; -fx-background-color: #f8fafc; -fx-border-color: #cbd5e1; -fx-border-radius: 6;");
+        return cmb;
+    }
+
     private TextField createStyledTextField(String prompt) {
         TextField tf = new TextField();
         tf.setPromptText(prompt);
@@ -820,6 +935,15 @@ public class BankApp extends Application {
         alert.setHeaderText(null);
         alert.setContentText(content);
         alert.showAndWait();
+    }
+
+    private boolean confirmAction(String title, String content) {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(content);
+        Optional<ButtonType> result = alert.showAndWait();
+        return result.isPresent() && result.get() == ButtonType.OK;
     }
 
     public static void main(String[] args) {
