@@ -114,4 +114,7 @@ public class BankService {
     {
         return AuthService.getCurrentCustomer() == account.getCustomer();
     }
+    public java.util.List<ServiceRequest> getPendingRequests() {
+        return serviceRequestQueue.getAllRequests();
+    }
 }

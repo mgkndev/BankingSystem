@@ -39,4 +39,8 @@ public class TransactionHistory {
             i++;
         }
     }
+
+    public Node getHead() {
+        return head;
+    }
 }

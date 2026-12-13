@@ -1,0 +1,828 @@
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import javafx.application.Application;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.stage.Stage;
+
+import model.Account;
+import model.CheckingAccount;
+import model.Customer;
+import model.ServiceRequest;
+import model.Transaction;
+import model.TransactionType;
+import model.Urgency;
+import service.AdminService;
+import service.AuthService;
+import service.BankService;
+import service.CreateAccount;
+import service.CreateCustomer;
+import structure.Node;
+import structure.TransactionHistory;
+
+public class BankApp extends Application {
+
+    private final AuthService authService = new AuthService();
+    private final CreateCustomer customerCreator = new CreateCustomer();
+    private final CreateAccount accountCreator = new CreateAccount();
+    private final BankService bankService = new BankService();
+    private final AdminService adminService = new AdminService();
+
+    private Stage primaryStage;
+    private TextArea consoleOutput;
+    private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
+
+    @Override
+    public void start(Stage primaryStage) {
+        this.primaryStage = primaryStage;
+        primaryStage.setTitle("CoreBank Pro | Banking & Data Structures Simulation");
+        showAuthScreen();
+        primaryStage.show();
+    }
+
+    private void showAuthScreen() {
+        BorderPane root = new BorderPane();
+        root.setStyle("-fx-background-color: linear-gradient(to bottom right, #0f172a, #1e293b);");
+
+        VBox authCard = new VBox(20);
+        authCard.setMaxWidth(440);
+        authCard.setPadding(new Insets(35));
+        authCard.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 16;");
+        authCard.setEffect(new DropShadow(25, Color.rgb(0, 0, 0, 0.35)));
+
+        Label brandTitle = new Label("COREBANK");
+        brandTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 26));
+        brandTitle.setTextFill(Color.web("#0f172a"));
+
+        Label brandSub = new Label("Digital Banking & Management Simulation");
+        brandSub.setFont(Font.font("Segoe UI", 13));
+        brandSub.setTextFill(Color.web("#64748b"));
+
+        VBox headerBox = new VBox(4, brandTitle, brandSub);
+        headerBox.setAlignment(Pos.CENTER);
+
+        TabPane tabs = new TabPane();
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabs.setStyle("-fx-font-family: 'Segoe UI'; -fx-font-size: 13px;");
+
+        VBox loginForm = new VBox(14);
+        loginForm.setPadding(new Insets(20, 5, 5, 5));
+        TextField txtCustId = createStyledTextField("Customer ID (e.g., 101)");
+        PasswordField txtCustPass = createStyledPasswordField("Password");
+        Button btnCustLogin = createPrimaryButton("Customer Login", "#2563eb");
+        btnCustLogin.setMaxWidth(Double.MAX_VALUE);
+
+        btnCustLogin.setOnAction(e -> {
+            try {
+                authService.logout();
+                int id = Integer.parseInt(txtCustId.getText().trim());
+                String pass = txtCustPass.getText();
+                if (authService.login(id, pass)) {
+                    showCustomerDashboard(AuthService.getCurrentCustomer());
+                } else {
+                    showAlert(Alert.AlertType.ERROR, "Login Failed", "Invalid Customer ID or password.");
+                }
+            } catch (NumberFormatException ex) {
+                showAlert(Alert.AlertType.WARNING, "Invalid Format", "Please enter a valid numeric Customer ID.");
+            }
+        });
+        loginForm.getChildren().addAll(createFieldLabel("Customer ID"), txtCustId, createFieldLabel("Password"), txtCustPass, btnCustLogin);
+
+        VBox regForm = new VBox(12);
+        regForm.setPadding(new Insets(20, 5, 5, 5));
+        TextField txtRegName = createStyledTextField("Full Name");
+        TextField txtRegId = createStyledTextField("New Customer ID (Positive Integer)");
+        PasswordField txtRegPass = createStyledPasswordField("Set Password");
+        Button btnRegister = createPrimaryButton("Create Account", "#16a34a");
+        btnRegister.setMaxWidth(Double.MAX_VALUE);
+
+        btnRegister.setOnAction(e -> {
+            try {
+                String name = txtRegName.getText().trim();
+                int id = Integer.parseInt(txtRegId.getText().trim());
+                String pass = txtRegPass.getText();
+
+                if (name.isEmpty() || pass.isEmpty()) {
+                    showAlert(Alert.AlertType.WARNING, "Missing Information", "Full Name and Password are required.");
+                    return;
+                }
+                if (id <= 0) {
+                    showAlert(Alert.AlertType.WARNING, "Invalid ID", "Customer ID must be a positive number.");
+                    return;
+                }
+                if (CreateCustomer.getCustomers().containsKey(id)) {
+                    showAlert(Alert.AlertType.ERROR, "Registration Error", "This Customer ID is already taken.");
+                    return;
+                }
+
+                customerCreator.create(name, id, pass);
+                showAlert(Alert.AlertType.INFORMATION, "Registration Successful", "Customer profile created! You can now log in.");
+                txtRegName.clear();
+                txtRegId.clear();
+                txtRegPass.clear();
+                tabs.getSelectionModel().select(0);
+            } catch (NumberFormatException ex) {
+                showAlert(Alert.AlertType.WARNING, "Invalid Format", "Customer ID must consist of digits only.");
+            }
+        });
+        regForm.getChildren().addAll(createFieldLabel("Full Name"), txtRegName, createFieldLabel("Customer ID"), txtRegId, createFieldLabel("Password"), txtRegPass, btnRegister);
+
+        VBox adminForm = new VBox(14);
+        adminForm.setPadding(new Insets(20, 5, 5, 5));
+        TextField txtAdminUser = createStyledTextField("Admin Username");
+        PasswordField txtAdminPass = createStyledPasswordField("Admin Password");
+        Button btnAdminLogin = createPrimaryButton("Admin Login", "#7c3aed");
+        btnAdminLogin.setMaxWidth(Double.MAX_VALUE);
+
+        btnAdminLogin.setOnAction(e -> {
+            authService.logout();
+            if (authService.login(txtAdminUser.getText().trim(), txtAdminPass.getText())) {
+                showAdminDashboard();
+            } else {
+                showAlert(Alert.AlertType.ERROR, "Access Denied", "Invalid admin username or password.");
+            }
+        });
+        adminForm.getChildren().addAll(createFieldLabel("Admin Username"), txtAdminUser, createFieldLabel("Admin Password"), txtAdminPass, btnAdminLogin);
+
+        tabs.getTabs().addAll(
+                new Tab("Login", loginForm),
+                new Tab("Register", regForm),
+                new Tab("Admin", adminForm)
+        );
+
+        authCard.getChildren().addAll(headerBox, new Separator(), tabs);
+        StackPane centerWrapper = new StackPane(authCard);
+        centerWrapper.setPadding(new Insets(30));
+        root.setCenter(centerWrapper);
+
+        primaryStage.setScene(new Scene(root, 1100, 750));
+    }
+
+    private void showCustomerDashboard(Customer customer) {
+        BorderPane root = new BorderPane();
+        root.setStyle("-fx-background-color: #f1f5f9;");
+
+        StackPane contentArea = new StackPane();
+        contentArea.setPadding(new Insets(25));
+
+        HBox accountCardsContainer = new HBox(15);
+        ComboBox<String> cmbActiveAccount = new ComboBox<>();
+        cmbActiveAccount.setStyle("-fx-font-size: 13px; -fx-background-color: white; -fx-border-color: #cbd5e1; -fx-border-radius: 6;");
+
+        Runnable refreshDashboardData = () -> {
+            accountCardsContainer.getChildren().clear();
+            cmbActiveAccount.getItems().clear();
+            List<Account> myAccounts = getCustomerAccounts(customer);
+
+            if (myAccounts.isEmpty()) {
+                Label emptyLbl = new Label("You do not have any open accounts yet. Open a new account below.");
+                emptyLbl.setTextFill(Color.web("#64748b"));
+                accountCardsContainer.getChildren().add(emptyLbl);
+            } else {
+                for (Account acc : myAccounts) {
+                    accountCardsContainer.getChildren().add(createAccountSummaryCard(acc));
+                    cmbActiveAccount.getItems().add(acc.getAccountNumber() + " | " + acc.getAccountType());
+                }
+                cmbActiveAccount.getSelectionModel().selectFirst();
+            }
+        };
+        refreshDashboardData.run();
+
+        VBox pageAccounts = new VBox(20);
+        VBox openAccCard = createWhiteCard("Open New Bank Account");
+        HBox openAccRow = new HBox(12);
+        openAccRow.setAlignment(Pos.CENTER_LEFT);
+
+        ComboBox<String> cmbAccType = new ComboBox<>();
+        cmbAccType.getItems().addAll("Checking Account", "Savings Account");
+        cmbAccType.setValue("Checking Account");
+        cmbAccType.setStyle("-fx-font-size: 13px;");
+
+        TextField txtAccParam = createStyledTextField("Overdraft Limit / Interest Rate");
+        Button btnCreateAcc = createPrimaryButton("Open Account", "#16a34a");
+
+        btnCreateAcc.setOnAction(e -> {
+            try {
+                double val = Double.parseDouble(txtAccParam.getText().trim());
+                if (cmbAccType.getValue().startsWith("Checking")) {
+                    if (val < 0) { log("ERROR: Overdraft limit cannot be negative."); return; }
+                    String out = captureSystemOut(() -> accountCreator.openCheckingAccount(customer, val));
+                    log(out.isEmpty() ? "New Checking Account created." : out);
+                } else {
+                    if (val < 0 || val > 100) { log("ERROR: Interest rate must be between 0 and 100."); return; }
+                    String out = captureSystemOut(() -> accountCreator.openSavingsAccount(customer, val));
+                    log(out.isEmpty() ? "New Savings Account created." : out);
+                }
+                txtAccParam.clear();
+                refreshDashboardData.run();
+            } catch (NumberFormatException ex) {
+                log("ERROR: Please enter a valid numeric value.");
+            }
+        });
+        openAccRow.getChildren().addAll(cmbAccType, txtAccParam, btnCreateAcc);
+        openAccCard.getChildren().add(openAccRow);
+        pageAccounts.getChildren().addAll(createFieldLabel("Active Accounts"), accountCardsContainer, openAccCard);
+
+        VBox pageOperations = new VBox(20);
+        VBox opCard = createWhiteCard("Financial Operations (ATM & Digital Banking)");
+
+        GridPane opGrid = new GridPane();
+        opGrid.setHgap(15);
+        opGrid.setVgap(14);
+
+        TextField txtAmount = createStyledTextField("Amount ($)");
+        TextField txtTargetAcc = createStyledTextField("Recipient Account No (For Transfer)");
+        TextField txtBillType = createStyledTextField("Bill Type (Electricity, Water, Internet...)");
+
+        HBox actionButtons = new HBox(10);
+        Button btnDeposit = createPrimaryButton("Deposit", "#16a34a");
+        Button btnWithdraw = createPrimaryButton("Withdraw", "#dc2626");
+        Button btnTransfer = createPrimaryButton("Transfer", "#2563eb");
+        Button btnPayBill = createPrimaryButton("Pay Bill", "#d97706");
+
+        btnDeposit.setOnAction(e -> runAccountOperation(cmbActiveAccount, txtAmount, (accNo, amt) -> {
+            String out = captureSystemOut(() -> bankService.deposit(accNo, amt));
+            log(out.isEmpty() ? "Deposited +" + amt + " to " + accNo : out);
+            refreshDashboardData.run();
+        }));
+
+        btnWithdraw.setOnAction(e -> runAccountOperation(cmbActiveAccount, txtAmount, (accNo, amt) -> {
+            String out = captureSystemOut(() -> bankService.withdraw(accNo, amt));
+            log(out.isEmpty() ? "Withdrew -" + amt + " from " + accNo : out);
+            refreshDashboardData.run();
+        }));
+
+        btnTransfer.setOnAction(e -> runAccountOperation(cmbActiveAccount, txtAmount, (accNo, amt) -> {
+            String target = txtTargetAcc.getText().trim();
+            if (target.isEmpty()) { log("ERROR: Please enter recipient account number."); return; }
+            String out = captureSystemOut(() -> bankService.transferMoney(accNo, target, amt));
+            log(out.isEmpty() ? "Transferred " + amt + " from " + accNo + " to " + target : out);
+            txtTargetAcc.clear();
+            refreshDashboardData.run();
+        }));
+
+        btnPayBill.setOnAction(e -> runAccountOperation(cmbActiveAccount, txtAmount, (accNo, amt) -> {
+            String bill = txtBillType.getText().trim();
+            if (bill.isEmpty()) { log("ERROR: Please enter bill type."); return; }
+            String out = captureSystemOut(() -> bankService.payBills(accNo, bill, amt));
+            log(out.isEmpty() ? "Paid " + bill + " bill (" + amt + ")." : out);
+            txtBillType.clear();
+            refreshDashboardData.run();
+        }));
+
+        actionButtons.getChildren().addAll(btnDeposit, btnWithdraw, btnTransfer, btnPayBill);
+
+        opGrid.add(createFieldLabel("Source Account:"), 0, 0);
+        opGrid.add(cmbActiveAccount, 1, 0);
+        opGrid.add(createFieldLabel("Amount ($):"), 0, 1);
+        opGrid.add(txtAmount, 1, 1);
+        opGrid.add(createFieldLabel("Recipient Account No:"), 0, 2);
+        opGrid.add(txtTargetAcc, 1, 2);
+        opGrid.add(createFieldLabel("Bill Type:"), 0, 3);
+        opGrid.add(txtBillType, 1, 3);
+        opGrid.add(actionButtons, 1, 4);
+
+        opCard.getChildren().add(opGrid);
+        pageOperations.getChildren().add(opCard);
+
+        VBox pageHistory = new VBox(15);
+        VBox histCard = createWhiteCard("Singly Linked List Transaction History Visualization");
+
+        HBox linkedListChainBox = new HBox(10);
+        linkedListChainBox.setAlignment(Pos.CENTER_LEFT);
+        linkedListChainBox.setPadding(new Insets(12));
+        linkedListChainBox.setStyle("-fx-background-color: #f8fafc; -fx-background-radius: 8; -fx-border-color: #e2e8f0; -fx-border-radius: 8;");
+
+        ScrollPane chainScroll = new ScrollPane(linkedListChainBox);
+        chainScroll.setFitToHeight(true);
+        chainScroll.setPrefHeight(135);
+        chainScroll.setStyle("-fx-background-color: transparent; -fx-background: #f8fafc;");
+
+        TableView<Transaction> txTable = new TableView<>();
+        txTable.setPrefHeight(200);
+        txTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+        TableColumn<Transaction, String> colType = new TableColumn<>("Transaction Type");
+        colType.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getType().toString()));
+
+        TableColumn<Transaction, String> colAmount = new TableColumn<>("Amount");
+        colAmount.setCellValueFactory(data -> new SimpleStringProperty(String.format("$%.2f", data.getValue().getAmount())));
+
+        TableColumn<Transaction, String> colBalance = new TableColumn<>("Balance After");
+        colBalance.setCellValueFactory(data -> new SimpleStringProperty(String.format("$%.2f", data.getValue().getBalanceAfter())));
+
+        TableColumn<Transaction, String> colTime = new TableColumn<>("Date & Time");
+        colTime.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getTime().format(timeFormatter)));
+
+        txTable.getColumns().addAll(colType, colAmount, colBalance, colTime);
+
+        Runnable renderLinkedListVisual = () -> {
+            linkedListChainBox.getChildren().clear();
+            txTable.getItems().clear();
+
+            String sel = cmbActiveAccount.getValue();
+            if (sel == null) {
+                linkedListChainBox.getChildren().add(new Label("No account available to display."));
+                return;
+            }
+            String accNo = sel.split(" ")[0];
+            Account acc = CreateAccount.getAccounts().get(accNo);
+            if (acc == null) return;
+
+            TransactionHistory history = acc.getHistory();
+            Node current = history.getHead();
+
+            if (current == null) {
+                Label emptyNode = new Label("HEAD ──▶ NULL (No transaction nodes yet)");
+                emptyNode.setFont(Font.font("Consolas", FontWeight.BOLD, 13));
+                emptyNode.setTextFill(Color.web("#64748b"));
+                linkedListChainBox.getChildren().add(emptyNode);
+                return;
+            }
+
+            int index = 0;
+            while (current != null) {
+                Transaction tx = current.getTransaction();
+                txTable.getItems().add(tx);
+
+                VBox nodeBox = createLinkedListNodeCard(tx, index == 0);
+                linkedListChainBox.getChildren().add(nodeBox);
+
+                Label arrow = new Label("──▶");
+                arrow.setFont(Font.font("Consolas", FontWeight.BOLD, 16));
+                arrow.setTextFill(Color.web("#475569"));
+                linkedListChainBox.getChildren().add(arrow);
+
+                current = current.getNext();
+                index++;
+            }
+
+            Label nullBadge = new Label("NULL");
+            nullBadge.setPadding(new Insets(8, 12, 8, 12));
+            nullBadge.setStyle("-fx-background-color: #334155; -fx-text-fill: white; -fx-font-family: 'Consolas'; -fx-font-weight: bold; -fx-background-radius: 6;");
+            linkedListChainBox.getChildren().add(nullBadge);
+        };
+
+        Button btnRefreshHistory = createPrimaryButton("Visualize Linked List", "#0284c7");
+        btnRefreshHistory.setOnAction(e -> renderLinkedListVisual.run());
+        cmbActiveAccount.setOnAction(e -> renderLinkedListVisual.run());
+
+        HBox histHeader = new HBox(12, createFieldLabel("Select Account:"), cmbActiveAccount, btnRefreshHistory);
+        histHeader.setAlignment(Pos.CENTER_LEFT);
+
+        histCard.getChildren().addAll(
+                histHeader,
+                createFieldLabel("Memory Structure (Singly Linked List Nodes):"),
+                chainScroll,
+                createFieldLabel("Transaction Statement Table:"),
+                txTable
+        );
+        pageHistory.getChildren().add(histCard);
+
+        VBox pageSupport = new VBox(15);
+        VBox supCard = createWhiteCard("Create Service Request (Priority Queue)");
+
+        TextField txtReqDesc = createStyledTextField("Describe your issue or request...");
+        ComboBox<Urgency> cmbUrgency = new ComboBox<>();
+        cmbUrgency.getItems().addAll(Urgency.LOW, Urgency.MEDIUM, Urgency.HIGH);
+        cmbUrgency.setValue(Urgency.MEDIUM);
+
+        Button btnSendReq = createPrimaryButton("Push Request to Queue", "#7c3aed");
+        btnSendReq.setOnAction(e -> {
+            String desc = txtReqDesc.getText().trim();
+            if (desc.isEmpty()) { log("ERROR: Request description cannot be empty."); return; }
+            bankService.addServiceRequest(customer, desc, cmbUrgency.getValue());
+            log("Service request pushed to priority queue [" + cmbUrgency.getValue() + "]: " + desc);
+            txtReqDesc.clear();
+        });
+
+        supCard.getChildren().addAll(createFieldLabel("Request Description:"), txtReqDesc, createFieldLabel("Urgency Level:"), cmbUrgency, btnSendReq);
+        pageSupport.getChildren().add(supCard);
+
+        contentArea.getChildren().add(pageAccounts);
+
+        VBox sidebar = new VBox(8);
+        sidebar.setPrefWidth(220);
+        sidebar.setPadding(new Insets(20, 12, 20, 12));
+        sidebar.setStyle("-fx-background-color: #0f172a;");
+
+        Label userBadge = new Label("👤 " + customer.getName() + "\nID: " + customer.getId());
+        userBadge.setTextFill(Color.web("#e2e8f0"));
+        userBadge.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
+        userBadge.setPadding(new Insets(0, 0, 15, 8));
+
+        Button navAccounts = createSidebarButton("💳  My Accounts");
+        Button navOperations = createSidebarButton("💸  Transactions");
+        Button navHistory = createSidebarButton("🔗  History (LinkedList)");
+        Button navSupport = createSidebarButton("🎧  Service Request");
+
+        navAccounts.setOnAction(e -> { refreshDashboardData.run(); contentArea.getChildren().setAll(pageAccounts); });
+        navOperations.setOnAction(e -> { refreshDashboardData.run(); contentArea.getChildren().setAll(pageOperations); });
+        navHistory.setOnAction(e -> { refreshDashboardData.run(); renderLinkedListVisual.run(); contentArea.getChildren().setAll(pageHistory); });
+        navSupport.setOnAction(e -> contentArea.getChildren().setAll(pageSupport));
+
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
+
+        Button btnLogout = createPrimaryButton("Log Out", "#ef4444");
+        btnLogout.setMaxWidth(Double.MAX_VALUE);
+        btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
+
+        sidebar.getChildren().addAll(userBadge, new Separator(), navAccounts, navOperations, navHistory, navSupport, spacer, btnLogout);
+
+        root.setLeft(sidebar);
+        root.setCenter(contentArea);
+        root.setBottom(createConsolePane());
+
+        primaryStage.setScene(new Scene(root, 1100, 750));
+    }
+
+    private void showAdminDashboard() {
+        BorderPane root = new BorderPane();
+        root.setStyle("-fx-background-color: #f1f5f9;");
+
+        VBox content = new VBox(18);
+        content.setPadding(new Insets(20));
+
+        VBox queueCard = createWhiteCard("Live Priority Queue (Service Requests)");
+        VBox queueListContainer = new VBox(8);
+        queueListContainer.setPadding(new Insets(5));
+
+        ScrollPane queueScroll = new ScrollPane(queueListContainer);
+        queueScroll.setFitToWidth(true);
+        queueScroll.setPrefHeight(165);
+        queueScroll.setStyle("-fx-background-color: transparent;");
+
+        Runnable refreshQueueVisual = () -> {
+            queueListContainer.getChildren().clear();
+            List<ServiceRequest> requests = bankService.getPendingRequests();
+            if (requests.isEmpty()) {
+                Label emptyLbl = new Label("Queue is currently empty (No pending service requests).");
+                emptyLbl.setTextFill(Color.web("#64748b"));
+                queueListContainer.getChildren().add(emptyLbl);
+                return;
+            }
+            for (int i = 0; i < requests.size(); i++) {
+                queueListContainer.getChildren().add(createPriorityQueueItemCard(requests.get(i), i == 0));
+            }
+        };
+        refreshQueueVisual.run();
+
+        HBox topButtons = new HBox(12);
+        Button btnProcessQueue = createPrimaryButton("Process Next Request (Pop Queue)", "#ea580c");
+        Button btnRefreshQueue = createPrimaryButton("Refresh Queue", "#475569");
+        Button btnListCust = createPrimaryButton("Log All Customers", "#2563eb");
+        Button btnListAcc = createPrimaryButton("Log All Accounts", "#0284c7");
+
+        btnProcessQueue.setOnAction(e -> {
+            log(captureSystemOut(() -> adminService.adminProcessNextServiceRequest(bankService)));
+            refreshQueueVisual.run();
+        });
+        btnRefreshQueue.setOnAction(e -> refreshQueueVisual.run());
+        btnListCust.setOnAction(e -> log(captureSystemOut(adminService::adminListCustomers)));
+        btnListAcc.setOnAction(e -> log(captureSystemOut(adminService::adminListAccounts)));
+
+        topButtons.getChildren().addAll(btnProcessQueue, btnRefreshQueue, btnListCust, btnListAcc);
+        queueCard.getChildren().addAll(topButtons, queueScroll);
+
+        VBox manageCard = createWhiteCard("Account & Customer Management");
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(10);
+
+        TextField txtAccNo = createStyledTextField("Target Account No");
+        TextField txtAmountOrLimit = createStyledTextField("Amount or Overdraft Limit");
+
+        HBox accBtns = new HBox(10);
+        Button btnAddMoney = createPrimaryButton("Add Funds", "#16a34a");
+        Button btnRemoveMoney = createPrimaryButton("Remove Funds", "#dc2626");
+        Button btnSetLimit = createPrimaryButton("Set Overdraft", "#7c3aed");
+        Button btnDelAcc = createPrimaryButton("Delete Account", "#475569");
+
+        btnAddMoney.setOnAction(e -> {
+            try {
+                String acc = txtAccNo.getText().trim();
+                double val = Double.parseDouble(txtAmountOrLimit.getText().trim());
+                log(captureSystemOut(() -> {
+                    if (adminService.adminAddMoney(acc, val)) System.out.println("Added +" + val + " to " + acc);
+                }));
+            } catch (NumberFormatException ex) { log("ERROR: Please enter a valid amount."); }
+        });
+
+        btnRemoveMoney.setOnAction(e -> {
+            try {
+                String acc = txtAccNo.getText().trim();
+                double val = Double.parseDouble(txtAmountOrLimit.getText().trim());
+                log(captureSystemOut(() -> {
+                    if (adminService.adminRemoveMoney(acc, val)) System.out.println("Removed -" + val + " from " + acc);
+                }));
+            } catch (NumberFormatException ex) { log("ERROR: Please enter a valid amount."); }
+        });
+
+        btnSetLimit.setOnAction(e -> {
+            try {
+                String acc = txtAccNo.getText().trim();
+                double val = Double.parseDouble(txtAmountOrLimit.getText().trim());
+                log(captureSystemOut(() -> {
+                    if (adminService.adminSetOverdraftLimit(acc, val)) System.out.println("Updated overdraft limit for " + acc + " to " + val);
+                }));
+            } catch (NumberFormatException ex) { log("ERROR: Please enter a valid limit."); }
+        });
+
+        btnDelAcc.setOnAction(e -> {
+            String acc = txtAccNo.getText().trim();
+            log(captureSystemOut(() -> {
+                if (adminService.adminDeleteAccount(acc)) System.out.println("Deleted account " + acc);
+            }));
+        });
+        accBtns.getChildren().addAll(btnAddMoney, btnRemoveMoney, btnSetLimit, btnDelAcc);
+
+        TextField txtCustId = createStyledTextField("Customer ID to Delete");
+        Button btnDelCust = createPrimaryButton("Delete Customer", "#b91c1c");
+        btnDelCust.setOnAction(e -> {
+            try {
+                int id = Integer.parseInt(txtCustId.getText().trim());
+                log(captureSystemOut(() -> adminService.adminDeleteCustomer(id)));
+            } catch (NumberFormatException ex) { log("ERROR: Please enter a valid Customer ID."); }
+        });
+
+        grid.add(createFieldLabel("Account Number:"), 0, 0);
+        grid.add(txtAccNo, 1, 0);
+        grid.add(createFieldLabel("Amount / Limit:"), 0, 1);
+        grid.add(txtAmountOrLimit, 1, 1);
+        grid.add(accBtns, 1, 2);
+        grid.add(createFieldLabel("Delete Customer:"), 0, 3);
+        grid.add(new HBox(10, txtCustId, btnDelCust), 1, 3);
+
+        manageCard.getChildren().add(grid);
+        content.getChildren().addAll(queueCard, manageCard);
+
+        HBox topBar = new HBox();
+        topBar.setPadding(new Insets(15, 25, 15, 25));
+        topBar.setStyle("-fx-background-color: #0f172a;");
+        topBar.setAlignment(Pos.CENTER_LEFT);
+        Label title = new Label("🛡️ COREBANK ADMIN CONTROL CENTER");
+        title.setTextFill(Color.WHITE);
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        Button btnLogout = createPrimaryButton("Log Out", "#ef4444");
+        btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
+        topBar.getChildren().addAll(title, spacer, btnLogout);
+
+        root.setTop(topBar);
+        root.setCenter(content);
+        root.setBottom(createConsolePane());
+
+        primaryStage.setScene(new Scene(root, 1100, 750));
+    }
+
+    private VBox createLinkedListNodeCard(Transaction tx, boolean isHead) {
+        VBox box = new VBox(4);
+        box.setMinWidth(165);
+        box.setPadding(new Insets(10));
+
+        boolean isPositive = tx.getType() == TransactionType.DEPOSIT || tx.getType() == TransactionType.INTEREST;
+        String borderColor = isPositive ? "#16a34a" : "#dc2626";
+
+        box.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-border-color: " + borderColor + "; -fx-border-width: 2;");
+        box.setEffect(new DropShadow(5, Color.rgb(0, 0, 0, 0.08)));
+
+        Label lblPointer = new Label(isHead ? "HEAD NODE" : "NODE");
+        lblPointer.setFont(Font.font("Consolas", FontWeight.BOLD, 10));
+        lblPointer.setTextFill(Color.WHITE);
+        lblPointer.setPadding(new Insets(2, 6, 2, 6));
+        lblPointer.setStyle("-fx-background-color: " + (isHead ? "#2563eb" : "#64748b") + "; -fx-background-radius: 4;");
+
+        Label lblType = new Label(tx.getType().toString());
+        lblType.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+        lblType.setTextFill(Color.web("#0f172a"));
+
+        Label lblAmt = new Label((isPositive ? "+" : "-") + String.format("$%.2f", tx.getAmount()));
+        lblAmt.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 13));
+        lblAmt.setTextFill(Color.web(borderColor));
+
+        Label lblBal = new Label("Balance: $" + String.format("%.2f", tx.getBalanceAfter()));
+        lblBal.setFont(Font.font("Segoe UI", 10));
+        lblBal.setTextFill(Color.web("#64748b"));
+
+        box.getChildren().addAll(lblPointer, lblType, lblAmt, lblBal);
+        return box;
+    }
+
+    private HBox createPriorityQueueItemCard(ServiceRequest req, boolean isNextToPop) {
+        HBox row = new HBox(12);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(10, 14, 10, 14));
+        row.setStyle("-fx-background-color: " + (isNextToPop ? "#fff7ed" : "#f8fafc") + "; -fx-background-radius: 8; -fx-border-color: " + (isNextToPop ? "#f97316" : "#cbd5e1") + "; -fx-border-radius: 8;");
+
+        String badgeColor;
+        switch (req.getUrgency()) {
+            case HIGH: badgeColor = "#dc2626"; break;
+            case MEDIUM: badgeColor = "#d97706"; break;
+            default: badgeColor = "#16a34a"; break;
+        }
+
+        Label lblUrgency = new Label(req.getUrgency().toString());
+        lblUrgency.setMinWidth(75);
+        lblUrgency.setAlignment(Pos.CENTER);
+        lblUrgency.setPadding(new Insets(4, 8, 4, 8));
+        lblUrgency.setStyle("-fx-background-color: " + badgeColor + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px; -fx-background-radius: 5;");
+
+        Label lblInfo = new Label("Customer: " + req.getCustomer().getName() + " (ID: " + req.getCustomer().getId() + ")  |  Request: " + req.getDescription());
+        lblInfo.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+        lblInfo.setTextFill(Color.web("#1e293b"));
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        row.getChildren().addAll(lblUrgency, lblInfo, spacer);
+
+        if (isNextToPop) {
+            Label nextTag = new Label("NEXT (HEAD)");
+            nextTag.setStyle("-fx-background-color: #ea580c; -fx-text-fill: white; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 3 7; -fx-background-radius: 4;");
+            row.getChildren().add(nextTag);
+        }
+        return row;
+    }
+
+    private VBox createAccountSummaryCard(Account acc) {
+        VBox card = new VBox(6);
+        card.setPrefWidth(230);
+        card.setPadding(new Insets(15));
+        boolean isChecking = acc instanceof CheckingAccount;
+        String accent = isChecking ? "#2563eb" : "#059669";
+
+        card.setStyle("-fx-background-color: white; -fx-background-radius: 10; -fx-border-color: " + accent + "; -fx-border-width: 0 0 0 4;");
+        card.setEffect(new DropShadow(8, Color.rgb(0, 0, 0, 0.08)));
+
+        Label lblType = new Label(acc.getAccountType().toUpperCase());
+        lblType.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
+        lblType.setTextFill(Color.web(accent));
+
+        Label lblAccNo = new Label(acc.getAccountNumber());
+        lblAccNo.setFont(Font.font("Consolas", FontWeight.BOLD, 14));
+        lblAccNo.setTextFill(Color.web("#334155"));
+
+        Label lblBalance = new Label(String.format("$%.2f", acc.getBalance()));
+        lblBalance.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 20));
+        lblBalance.setTextFill(Color.web("#0f172a"));
+
+        card.getChildren().addAll(lblType, lblAccNo, lblBalance);
+
+        if (isChecking) {
+            double limit = ((CheckingAccount) acc).getOverdraftLimit();
+            Label lblLimit = new Label("Overdraft Limit: $" + limit);
+            lblLimit.setFont(Font.font("Segoe UI", 11));
+            lblLimit.setTextFill(Color.web("#64748b"));
+            card.getChildren().add(lblLimit);
+        }
+        return card;
+    }
+
+    private VBox createWhiteCard(String titleText) {
+        VBox card = new VBox(12);
+        card.setPadding(new Insets(18));
+        card.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 12;");
+        card.setEffect(new DropShadow(10, Color.rgb(0, 0, 0, 0.06)));
+
+        Label title = new Label(titleText);
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
+        title.setTextFill(Color.web("#1e293b"));
+
+        card.getChildren().addAll(title, new Separator());
+        return card;
+    }
+
+    private TextField createStyledTextField(String prompt) {
+        TextField tf = new TextField();
+        tf.setPromptText(prompt);
+        tf.setPrefHeight(36);
+        tf.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 0 10; -fx-font-size: 13px;");
+        return tf;
+    }
+
+    private PasswordField createStyledPasswordField(String prompt) {
+        PasswordField pf = new PasswordField();
+        pf.setPromptText(prompt);
+        pf.setPrefHeight(36);
+        pf.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 0 10; -fx-font-size: 13px;");
+        return pf;
+    }
+
+    private Label createFieldLabel(String text) {
+        Label lbl = new Label(text);
+        lbl.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 12));
+        lbl.setTextFill(Color.web("#475569"));
+        return lbl;
+    }
+
+    private Button createPrimaryButton(String text, String hexColor) {
+        Button btn = new Button(text);
+        btn.setStyle("-fx-background-color: " + hexColor + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 8 15; -fx-background-radius: 7; -fx-cursor: hand;");
+        return btn;
+    }
+
+    private Button createSidebarButton(String text) {
+        Button btn = new Button(text);
+        btn.setMaxWidth(Double.MAX_VALUE);
+        btn.setAlignment(Pos.CENTER_LEFT);
+        btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #cbd5e1; -fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 10 14; -fx-background-radius: 8; -fx-cursor: hand;");
+        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: #1e293b; -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 10 14; -fx-background-radius: 8; -fx-cursor: hand;"));
+        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #cbd5e1; -fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 10 14; -fx-background-radius: 8; -fx-cursor: hand;"));
+        return btn;
+    }
+
+    private VBox createConsolePane() {
+        VBox box = new VBox(4);
+        box.setPadding(new Insets(8, 20, 10, 20));
+        box.setStyle("-fx-background-color: #e2e8f0; -fx-border-color: #cbd5e1; -fx-border-width: 1 0 0 0;");
+
+        Label lbl = new Label("Live System Logs:");
+        lbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
+        lbl.setTextFill(Color.web("#475569"));
+
+        consoleOutput = new TextArea();
+        consoleOutput.setEditable(false);
+        consoleOutput.setPrefHeight(100);
+        consoleOutput.setStyle("-fx-font-family: 'Consolas'; -fx-font-size: 12px;");
+
+        box.getChildren().addAll(lbl, consoleOutput);
+        return box;
+    }
+
+    @FunctionalInterface
+    interface AccountOperation {
+        void execute(String accountNumber, double amount);
+    }
+
+    private void runAccountOperation(ComboBox<String> cmb, TextField txtAmount, AccountOperation op) {
+        String selected = cmb.getValue();
+        if (selected == null) {
+            log("ERROR: Please select an account first.");
+            return;
+        }
+        try {
+            String accNo = selected.split(" ")[0];
+            double amount = Double.parseDouble(txtAmount.getText().trim());
+            op.execute(accNo, amount);
+            txtAmount.clear();
+        } catch (NumberFormatException ex) {
+            log("ERROR: Please enter a valid numeric amount.");
+        }
+    }
+
+    private List<Account> getCustomerAccounts(Customer customer) {
+        List<Account> accounts = new ArrayList<>();
+        for (Account account : CreateAccount.getAccounts().values()) {
+            if (account.getCustomer().getId() == customer.getId()) {
+                accounts.add(account);
+            }
+        }
+        accounts.sort(Comparator.comparing(Account::getAccountNumber));
+        return accounts;
+    }
+
+    private String captureSystemOut(Runnable task) {
+        PrintStream originalOut = System.out;
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(baos));
+        try {
+            task.run();
+        } finally {
+            System.setOut(originalOut);
+        }
+        return baos.toString().trim();
+    }
+
+    private void log(String message) {
+        if (consoleOutput != null && message != null && !message.isEmpty()) {
+            consoleOutput.appendText(message + "\n--------------------------------------------------\n");
+        }
+    }
+
+    private void showAlert(Alert.AlertType type, String title, String content) {
+        Alert alert = new Alert(type);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(content);
+        alert.showAndWait();
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
