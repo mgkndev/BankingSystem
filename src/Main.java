@@ -253,11 +253,37 @@ public class Main {
         if (account == null) {
             return;
         }
-        String billType = readNonEmpty("Bill type: ");
-        double amount = readFiniteDouble("Amount: ");
+        String billType = selectBillType();
+        double amount = (int) (Math.random() * 1000);
         bankService.payBills(account.getAccountNumber(), billType, amount);
         account.printAccountInfo();
     }
+
+    private String selectBillType() {
+        while (true) {
+        clearScreen();
+            System.out.println("\nSelect Bill type");
+            System.out.println("1. Electricity");
+            System.out.println("2. Water");
+            System.out.println("3. Gas");
+            System.out.println("4. Internet");
+            switch (readInt("Choose an option: ")) {
+                case 1:
+                    return "Electricity";
+                case 2:
+                    return "Water";
+                case 3:
+                    return "Gas";
+                case 4:
+                    return "Internet";
+                default:
+                    System.out.println("Invalid option.");
+                if (true) {
+                pauseForEnter();
+            }
+        }
+    }
+}
 
     private void showCustomerHistory(Customer customer) {
         Account account = selectCustomerAccount(customer, "Choose an account to view:");
