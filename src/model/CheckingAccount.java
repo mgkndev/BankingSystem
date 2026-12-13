@@ -51,4 +51,38 @@ public class CheckingAccount extends Account {
         history.addTransaction(new Transaction(TransactionType.WITHDRAW, amount, balance));
         return true;
     }
+    @Override 
+    public boolean payBill(double amount){
+        if (amount <= 0) {
+            System.out.println("Nice try.");
+            return false;
+        }
+
+        if (amount > balance + overdraftLimit) {
+            System.out.println("Insufficient Funds. (Overdraft limit exceeded).");
+            return false;
+        }
+        balance -= amount;
+        System.out.println("Successfully Paid " + amount);
+        System.out.println("Balance Left: " + getBalance());
+        history.addTransaction(new Transaction(TransactionType.BILL, amount, balance));
+        return true;
+    }
+
+    @Override
+    public boolean send(double amount){
+        if (amount <= 0) {
+            System.out.println("Nice try.");
+            return false;
+        }
+        if (amount > balance + overdraftLimit) {
+            System.out.println("Insufficient Funds. (Overdraft limit exceeded).");
+            return false;
+        }
+        balance -= amount;
+        System.out.println("Successfully Sent " + amount);
+        System.out.println("Balance Left: " + getBalance());
+        history.addTransaction(new Transaction(TransactionType.TRANSFER, amount, balance));
+        return true;
+    }
 }

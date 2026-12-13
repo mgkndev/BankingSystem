@@ -74,12 +74,12 @@ public class BankService {
     }
 
     public void payBills(String accountNumber, String billType, double price){
-        Account pay = searchService.findAccount(accountNumber);
-        if(pay == null){
+        Account account = searchService.findAccount(accountNumber);
+        if(account == null){
             System.out.println("Account not found.");
             return;
         }
-        if (!isAccountOwnedByCurrentCustomer(pay))
+        if (!isAccountOwnedByCurrentCustomer(account))
         {
             System.out.println("Nice Try. (You don't own this account)");
             return;
@@ -90,19 +90,11 @@ public class BankService {
             return;
         }
 
-        if(price > pay.getBalance()){
-            System.out.println("Insufficient funds");
-            return;
-        }
-
-        if(pay.payBill(price)){
-            System.out.println("payment successfull");
+        if(account.payBill(price)){
+            System.out.println("Payment successfull");
         }else{
-            System.out.println("payment failed");
+            System.out.println("Payment failed");
         }
-        
-
-
     }
 
     public void addServiceRequest(Customer customer, String description, Urgency urgency) {
