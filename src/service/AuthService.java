@@ -19,6 +19,7 @@ public class AuthService {
     }
 
     public boolean login(String adminName, String adminPassword) {
+        logout();
         if (admin.getName().equals(adminName) && admin.getPassword().equals(adminPassword)) {
             isAdmin = true;
             return true;
