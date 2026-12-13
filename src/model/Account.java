@@ -113,5 +113,7 @@ public abstract class Account implements Transactable {
         return true;
     }
 
-
+    public TransactionHistory getHistory() {
+        return history;
+    }
 }

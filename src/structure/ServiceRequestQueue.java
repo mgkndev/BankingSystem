@@ -79,4 +79,14 @@ public class ServiceRequestQueue {
         }
         return head.serviceRequest;
     }
+
+    public java.util.List<ServiceRequest> getAllRequests() {
+        java.util.List<ServiceRequest> list = new java.util.ArrayList<>();
+        Node current = head;
+        while (current != null) {
+            list.add(current.serviceRequest);
+            current = current.next;
+        }
+        return list;
+    }
 }
