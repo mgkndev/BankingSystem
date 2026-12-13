@@ -14,6 +14,13 @@ public class Transaction {
         this.balanceAfter = balanceAfter;
         this.time = LocalDateTime.now();
     }
+    
+    public Transaction(TransactionType type, double amount, double balanceAfter, LocalDateTime time) {
+        this.type = type;
+        this.amount = amount;
+        this.balanceAfter = balanceAfter;
+        this.time = time;
+    }
 
     public TransactionType getType() {
         return type;

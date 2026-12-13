@@ -19,7 +19,7 @@ public class Customer {
         return name;
     }
 
-    private String getPassword(){
+    public String getPassword(){
         return password;
     }
 

@@ -35,4 +35,10 @@ public class CreateAccount {
     public static HashMap<String,Account> getAccounts(){
         return accounts;
     }
+    public static void putLoadedAccount(Account account, int nextCounter) {
+        accounts.put(account.getAccountNumber(), account);
+        if (nextCounter > counter) {
+            counter = nextCounter;
+        }
+    }
 }

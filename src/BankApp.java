@@ -32,6 +32,7 @@ import service.AuthService;
 import service.BankService;
 import service.CreateAccount;
 import service.CreateCustomer;
+import service.DataManager;
 import structure.Node;
 import structure.TransactionHistory;
 
@@ -50,7 +51,9 @@ public class BankApp extends Application {
     @Override
     public void start(Stage primaryStage) {
         this.primaryStage = primaryStage;
+        DataManager.loadAll(bankService);
         primaryStage.setTitle("CoreBank Pro | Banking & Data Structures Simulation");
+        primaryStage.setOnCloseRequest(e -> DataManager.saveAll(bankService));
         showAuthScreen();
         primaryStage.show();
     }

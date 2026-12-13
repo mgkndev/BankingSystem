@@ -14,7 +14,7 @@ public class CheckingAccount extends Account {
     public CheckingAccount(Customer customer, String accountNumber, double overdraftLimit) {
         super(customer, accountNumber);
         if (!Double.isFinite(overdraftLimit) || overdraftLimit < 0 || overdraftLimit > MAX_OVERDRAFT_LIMIT) {
-            throw new IllegalArgumentException("Overdraft limit must be between 0 and " + MAX_OVERDRAFT_LIMIT);
+            throw new IllegalArgumentException("Nice Try. (Overdraft limit must be between 0 and " + MAX_OVERDRAFT_LIMIT + ")");
         }
         this.overdraftLimit = overdraftLimit;
         
@@ -26,7 +26,7 @@ public class CheckingAccount extends Account {
 
     public void setOverdraftLimit(double overdraftLimit) {
         if (!Double.isFinite(overdraftLimit) || overdraftLimit < 0 || overdraftLimit > MAX_OVERDRAFT_LIMIT) {
-            throw new IllegalArgumentException("Overdraft limit must be between 0 and " + MAX_OVERDRAFT_LIMIT);
+            throw new IllegalArgumentException("Nice Try. (Overdraft limit must be between 0 and " + MAX_OVERDRAFT_LIMIT + ")");
         }
         this.overdraftLimit = overdraftLimit;
     }

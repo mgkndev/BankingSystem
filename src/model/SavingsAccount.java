@@ -14,7 +14,7 @@ public class SavingsAccount extends Account implements InterestBearing {
     {
         super(customer, accountNumber);
         if (!Double.isFinite(interestRate) || interestRate <= 0 || interestRate > MAX_INTEREST_RATE) {
-            throw new IllegalArgumentException("Interest rate must be between 0.1% and " + MAX_INTEREST_RATE + "%");
+            throw new IllegalArgumentException("Nice Try. (Interest rate must be between 0.1% and " + MAX_INTEREST_RATE + "%)");
         }
         this.interestRate = interestRate;
     }
@@ -26,7 +26,7 @@ public class SavingsAccount extends Account implements InterestBearing {
     public void setInterestRate(double interestRate)
     {
         if (!Double.isFinite(interestRate) || interestRate <= 0 || interestRate > MAX_INTEREST_RATE) {
-            throw new IllegalArgumentException("Interest rate must be between 0.1% and " + MAX_INTEREST_RATE + "%");
+            throw new IllegalArgumentException("Nice Try. (Interest rate must be between 0.1% and " + MAX_INTEREST_RATE + "%)");
         }
         this.interestRate = interestRate;
     }
