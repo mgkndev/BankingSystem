@@ -55,7 +55,7 @@ public class BankService {
             return;
         }
 
-        if (amount <= 0) {
+        if (!Double.isFinite(amount) || amount <= 0) {
             System.out.println("Nice Try.");
             return;
         }
@@ -85,7 +85,7 @@ public class BankService {
             return;
         }
 
-        if (price <= 0) {
+        if (!Double.isFinite(price) || price <= 0) {
             System.out.println("Nice Try.");
             return;
         }

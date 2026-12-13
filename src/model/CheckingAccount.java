@@ -10,8 +10,8 @@ public class CheckingAccount extends Account {
 
     public CheckingAccount(Customer customer, String accountNumber, double overdraftLimit) {
         super(customer, accountNumber);
-        if (overdraftLimit < 0) {
-        throw new IllegalArgumentException("Nice try.Overdraft limit cannot be negative.");
+        if (!Double.isFinite(overdraftLimit) || overdraftLimit < 0) {
+        throw new IllegalArgumentException("Nice try. (Overdraft limit cannot be negative and must be finite)");
         } 
         this.overdraftLimit = overdraftLimit;
         
@@ -22,8 +22,8 @@ public class CheckingAccount extends Account {
     }
 
     public void setOverdraftLimit(double overdraftLimit) {
-        if(overdraftLimit<0){
-            throw new IllegalArgumentException("Nice try.Overdraft limit cannot be negative.");
+        if(!Double.isFinite(overdraftLimit) || overdraftLimit < 0){
+            throw new IllegalArgumentException("Nice try. (Overdraft limit cannot be negative and must be finite)");
         }
         this.overdraftLimit = overdraftLimit;
     }
@@ -35,7 +35,7 @@ public class CheckingAccount extends Account {
 
     @Override
     public boolean withdraw(double amount) {
-        if (amount <= 0) {
+        if (!Double.isFinite(amount) || amount <= 0) {
             System.out.println("Nice try.");
             return false;
         }
@@ -53,7 +53,7 @@ public class CheckingAccount extends Account {
     }
     @Override 
     public boolean payBill(double amount){
-        if (amount <= 0) {
+        if (!Double.isFinite(amount) || amount <= 0) {
             System.out.println("Nice try.");
             return false;
         }
@@ -71,7 +71,7 @@ public class CheckingAccount extends Account {
 
     @Override
     public boolean send(double amount){
-        if (amount <= 0) {
+        if (!Double.isFinite(amount) || amount <= 0) {
             System.out.println("Nice try.");
             return false;
         }

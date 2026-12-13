@@ -40,7 +40,7 @@ public abstract class Account implements Transactable {
 
     @Override
     public boolean deposit(double amount) {
-        if(amount <= 0){
+        if(!Double.isFinite(amount) || amount <= 0){
             System.out.println("Nice try.");
             return false;
         }
@@ -55,7 +55,7 @@ public abstract class Account implements Transactable {
             System.out.println("Insufficient Funds.");
             return false;
         }
-        if(amount <= 0){
+        if(!Double.isFinite(amount) || amount <= 0){
             System.out.println("Nice try.");
             return false;
         }
@@ -72,7 +72,7 @@ public abstract class Account implements Transactable {
             System.out.println("Insufficient Funds.");
             return false;
         }
-        if(amount <= 0){
+        if(!Double.isFinite(amount) || amount <= 0){
             System.out.println("Nice try.");
             return false;
         }
@@ -89,7 +89,7 @@ public abstract class Account implements Transactable {
             System.out.println("Insufficient Funds.");
             return false;
         }
-        if(amount <= 0){
+        if(!Double.isFinite(amount) || amount <= 0){
             System.out.println("Nice try.");
             return false;
         }
@@ -102,7 +102,7 @@ public abstract class Account implements Transactable {
 
     @Override 
     public boolean recieve(double amount){
-        if(amount <= 0){
+        if(!Double.isFinite(amount) || amount <= 0){
             System.out.println("Nice try.");
             return false;
         }
