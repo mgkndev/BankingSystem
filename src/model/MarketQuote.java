@@ -1,7 +1,7 @@
 package model;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.Objects;
 
 public class MarketQuote {
@@ -15,7 +15,7 @@ public class MarketQuote {
     private final BigDecimal sellPrice;
 
     private final int unit;
-    private final LocalDateTime updatedAt;
+    private final OffsetDateTime updatedAt;
 
     public MarketQuote(
             String bankCode,
@@ -25,7 +25,7 @@ public class MarketQuote {
             BigDecimal buyPrice,
             BigDecimal sellPrice,
             int unit,
-            LocalDateTime updatedAt) {
+            OffsetDateTime updatedAt) {
 
         this.bankCode = Objects.requireNonNull(bankCode);
         this.bankName = Objects.requireNonNull(bankName);
@@ -71,7 +71,7 @@ public class MarketQuote {
         return unit;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public OffsetDateTime getUpdatedAt() {
         return updatedAt;
     }
 }

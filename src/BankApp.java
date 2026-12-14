@@ -1,12 +1,22 @@
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Locale;
+import java.util.TreeSet;
 
 import javafx.application.Application;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.concurrent.Task;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -18,10 +28,12 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import model.Account;
 import model.CheckingAccount;
 import model.Customer;
+import model.MarketQuote;
 import model.SavingsAccount;
 import model.ServiceRequest;
 import model.Transaction;
@@ -33,6 +45,7 @@ import service.BankService;
 import service.CreateAccount;
 import service.CreateCustomer;
 import service.DataManager;
+import service.MarketDataService;
 import structure.Node;
 import structure.TransactionHistory;
 
@@ -46,6 +59,7 @@ public class BankApp extends Application {
 
     private Stage primaryStage;
     private TextArea consoleOutput;
+    private Timeline marketRefreshTimer;
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
     @Override
@@ -53,12 +67,13 @@ public class BankApp extends Application {
         this.primaryStage = primaryStage;
         DataManager.loadAll(bankService);
         primaryStage.setTitle("CoreBank Pro | Banking & Data Structures Simulation");
-        primaryStage.setOnCloseRequest(e -> DataManager.saveAll(bankService));
+        primaryStage.setOnCloseRequest(e -> { stopMarketRefreshTimer(); DataManager.saveAll(bankService); });
         showAuthScreen();
         primaryStage.show();
     }
 
     private void showAuthScreen() {
+        stopMarketRefreshTimer();
         BorderPane root = new BorderPane();
         root.setStyle("-fx-background-color: linear-gradient(to bottom right, #0f172a, #1e293b);");
 
@@ -482,11 +497,14 @@ public class BankApp extends Application {
         Button navOperations = createSidebarButton("💸  Transactions");
         Button navHistory = createSidebarButton("🔗  History (LinkedList)");
         Button navSupport = createSidebarButton("🎧  Service Request");
+        Button navMarket = createSidebarButton("📈  Market Rates");
+        VBox pageMarket = createMarketPage();
 
         navAccounts.setOnAction(e -> { refreshDashboardData.run(); contentArea.getChildren().setAll(pageAccounts); });
         navOperations.setOnAction(e -> { refreshDashboardData.run(); contentArea.getChildren().setAll(pageOperations); });
         navHistory.setOnAction(e -> { refreshDashboardData.run(); renderLinkedListVisual.run(); contentArea.getChildren().setAll(pageHistory); });
         navSupport.setOnAction(e -> contentArea.getChildren().setAll(pageSupport));
+        navMarket.setOnAction(e -> contentArea.getChildren().setAll(pageMarket));
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
@@ -495,13 +513,188 @@ public class BankApp extends Application {
         btnLogout.setMaxWidth(Double.MAX_VALUE);
         btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
 
-        sidebar.getChildren().addAll(userBadge, new Separator(), navAccounts, navOperations, navHistory, navSupport, spacer, btnLogout);
+        sidebar.getChildren().addAll(userBadge, new Separator(), navAccounts, navOperations, navHistory, navSupport, navMarket, spacer, btnLogout);
 
         root.setLeft(sidebar);
         root.setCenter(contentArea);
         root.setBottom(createConsolePane());
 
         primaryStage.setScene(new Scene(root, 1150, 780));
+    }
+
+    private VBox createMarketPage() {
+        stopMarketRefreshTimer();
+
+        VBox page = new VBox(15);
+        page.setPadding(new Insets(5));
+        page.setFillWidth(true);
+
+        VBox card = createWhiteCard("Bank Market Rates");
+
+        ComboBox<String> bankFilter = createStyledComboBox(240);
+        bankFilter.setPromptText("Select bank");
+        bankFilter.getItems().add("All Banks");
+        bankFilter.setValue("All Banks");
+
+        ComboBox<String> assetFilter = createStyledComboBox(180);
+        assetFilter.setPromptText("Select product");
+        assetFilter.getItems().addAll(
+                "All Products", "USD", "EUR", "GBP", "XAU", "CEYREK"
+        );
+        assetFilter.setValue("All Products");
+
+        Button refreshButton = createPrimaryButton("Refresh Rates", "#2563eb");
+        Label statusLabel = new Label("Market data has not been loaded yet.");
+        statusLabel.setTextFill(Color.web("#64748b"));
+        Label sourceLabel = new Label("Source: Piyasadöviz | Prices are indicative bank buy/sell rates.");
+        sourceLabel.setTextFill(Color.web("#64748b"));
+        sourceLabel.setStyle("-fx-font-size: 11px;");
+
+        TableView<MarketQuote> table = new TableView<>();
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setPlaceholder(new Label("No market data available."));
+        table.setPrefHeight(470);
+
+        TableColumn<MarketQuote, String> bankColumn = new TableColumn<>("Bank");
+        bankColumn.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(data.getValue().getBankName()));
+
+        TableColumn<MarketQuote, String> assetColumn = new TableColumn<>("Product");
+        assetColumn.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(
+                        data.getValue().getAssetCode() + " - " + data.getValue().getAssetName()));
+
+        TableColumn<MarketQuote, String> buyColumn = new TableColumn<>("Bank Buy");
+        buyColumn.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(formatMarketPrice(data.getValue().getBuyPrice())));
+
+        TableColumn<MarketQuote, String> sellColumn = new TableColumn<>("Bank Sell");
+        sellColumn.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(formatMarketPrice(data.getValue().getSellPrice())));
+
+        TableColumn<MarketQuote, String> unitColumn = new TableColumn<>("Unit");
+        unitColumn.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(String.valueOf(data.getValue().getUnit())));
+
+        TableColumn<MarketQuote, String> updatedColumn = new TableColumn<>("Last Updated");
+        updatedColumn.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(
+                        data.getValue().getUpdatedAt().format(
+                                DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss XXX"))));
+
+        table.getColumns().addAll(
+                bankColumn, assetColumn, buyColumn, sellColumn, unitColumn, updatedColumn
+        );
+
+        ObservableList<MarketQuote> allQuotes = FXCollections.observableArrayList();
+        ObservableList<MarketQuote> visibleQuotes = FXCollections.observableArrayList();
+        table.setItems(visibleQuotes);
+
+        Runnable applyFilters = () -> {
+            String selectedBank = bankFilter.getValue();
+            String selectedAsset = assetFilter.getValue();
+            visibleQuotes.clear();
+            for (MarketQuote quote : allQuotes) {
+                boolean matchesBank = selectedBank == null
+                        || selectedBank.equals("All Banks")
+                        || quote.getBankName().equals(selectedBank);
+                boolean matchesAsset = selectedAsset == null
+                        || selectedAsset.equals("All Products")
+                        || quote.getAssetCode().equals(selectedAsset);
+                if (matchesBank && matchesAsset) {
+                    visibleQuotes.add(quote);
+                }
+            }
+        };
+
+        bankFilter.setOnAction(event -> applyFilters.run());
+        assetFilter.setOnAction(event -> applyFilters.run());
+
+        Runnable loadQuotes = () -> {
+            refreshButton.setDisable(true);
+            statusLabel.setText("Loading current bank rates...");
+
+            Task<List<MarketQuote>> task = new Task<>() {
+                @Override
+                protected List<MarketQuote> call() throws Exception {
+                    return new MarketDataService().fetchMarketQuotes();
+                }
+            };
+
+            task.setOnSucceeded(event -> {
+                allQuotes.setAll(task.getValue());
+
+                String previousBank = bankFilter.getValue();
+                TreeSet<String> banks = new TreeSet<>();
+                for (MarketQuote quote : allQuotes) {
+                    banks.add(quote.getBankName());
+                }
+                bankFilter.getItems().setAll("All Banks");
+                bankFilter.getItems().addAll(banks);
+                if (previousBank != null && bankFilter.getItems().contains(previousBank)) {
+                    bankFilter.setValue(previousBank);
+                } else {
+                    bankFilter.setValue("All Banks");
+                }
+
+                applyFilters.run();
+                statusLabel.setText(
+                        "Loaded " + allQuotes.size() + " quotes | Updated: "
+                                + OffsetDateTime.now().format(
+                                        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss XXX"))
+                );
+                refreshButton.setDisable(false);
+            });
+
+            task.setOnFailed(event -> {
+                Throwable error = task.getException();
+                String message = error == null ? "Unknown error" : error.getMessage();
+                statusLabel.setText("Could not load market rates: " + message);
+                refreshButton.setDisable(false);
+                log("MARKET API ERROR: " + message);
+            });
+
+            Thread worker = new Thread(task, "market-data-loader");
+            worker.setDaemon(true);
+            worker.start();
+        };
+
+        refreshButton.setOnAction(event -> loadQuotes.run());
+
+        HBox filters = new HBox(10,
+                createFieldLabel("Bank:"), bankFilter,
+                createFieldLabel("Product:"), assetFilter,
+                refreshButton
+        );
+        filters.setAlignment(Pos.CENTER_LEFT);
+
+        card.getChildren().addAll(filters, table, statusLabel, sourceLabel);
+        page.getChildren().add(card);
+        VBox.setVgrow(card, Priority.ALWAYS);
+
+        // Refresh automatically every five minutes while the market page is active.
+        marketRefreshTimer = new Timeline(
+                new KeyFrame(Duration.minutes(5), event -> loadQuotes.run())
+        );
+        marketRefreshTimer.setCycleCount(Timeline.INDEFINITE);
+        marketRefreshTimer.play();
+
+        loadQuotes.run();
+        return page;
+    }
+
+    private String formatMarketPrice(BigDecimal price) {
+        NumberFormat format = NumberFormat.getNumberInstance(Locale.forLanguageTag("tr-TR"));
+        format.setMinimumFractionDigits(2);
+        format.setMaximumFractionDigits(4);
+        return format.format(price) + " TRY";
+    }
+
+    private void stopMarketRefreshTimer() {
+        if (marketRefreshTimer != null) {
+            marketRefreshTimer.stop();
+            marketRefreshTimer = null;
+        }
     }
 
     private void showAdminDashboard() {
@@ -787,10 +980,13 @@ public class BankApp extends Application {
         Button navQueue = createSidebarButton("🚨  Priority Queue");
         Button navManage = createSidebarButton("⚙️  Account Controls");
         Button navRecords = createSidebarButton("📊  System Records");
+        Button navMarket = createSidebarButton("📈  Market Rates");
+        VBox pageMarket = createMarketPage();
 
         navQueue.setOnAction(e -> { refreshQueueVisual.run(); adminContent.getChildren().setAll(pageQueue); });
         navManage.setOnAction(e -> { refreshAdminData.run(); adminContent.getChildren().setAll(pageManage); });
         navRecords.setOnAction(e -> { refreshAdminData.run(); adminContent.getChildren().setAll(pageTables); });
+        navMarket.setOnAction(e -> adminContent.getChildren().setAll(pageMarket));
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
@@ -799,7 +995,7 @@ public class BankApp extends Application {
         btnLogout.setMaxWidth(Double.MAX_VALUE);
         btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
 
-        adminSidebar.getChildren().addAll(adminBadge, new Separator(), navQueue, navManage, navRecords, spacer, btnLogout);
+        adminSidebar.getChildren().addAll(adminBadge, new Separator(), navQueue, navManage, navRecords, navMarket, spacer, btnLogout);
 
         root.setLeft(adminSidebar);
         root.setCenter(adminContent);

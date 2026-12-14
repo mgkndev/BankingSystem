@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.Properties;
@@ -87,6 +86,7 @@ public class MarketDataService {
                 .timeout(Duration.ofSeconds(15))
                 .header("X-API-Key", apiKey)
                 .header("Accept", "application/json")
+                .header("User-Agent", "CoreBankPro/1.0")
                 .GET()
                 .build();
 
@@ -170,10 +170,10 @@ public class MarketDataService {
 
                     int unit = currency.get("birim").getAsInt();
 
-                    LocalDateTime updatedAt =
+                    OffsetDateTime updatedAt =
                             OffsetDateTime.parse(
                                     currency.get("degisti").getAsString()
-                            ).toLocalDateTime();
+                            );
 
                     MarketQuote quote = new MarketQuote(
                             bankCode,
