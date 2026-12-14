@@ -3,25 +3,18 @@ package service;
 
 import model.MarketQuote;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.*;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.http.*;
 import java.time.Duration;
-import java.time.OffsetDateTime;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.OffsetDateTime;
+import java.util.*;
 import java.util.Properties;
-import java.util.Set;
 
 public class MarketDataService {
 
@@ -34,6 +27,7 @@ public class MarketDataService {
     private final HttpClient client;
     private final String apiKey;
 
+    // API anahtarını properties dosyasından oku
     public MarketDataService() {
         this(loadApiKey());
     }
@@ -79,11 +73,12 @@ public class MarketDataService {
 
         } catch (IOException e) {
             throw new IllegalStateException(
-                    "Cannot read market.properties.", e
+                    "Cannot read API configuration.", e
             );
         }
     }
 
+    // API'den ham JSON verisini al
     public String fetchBankQuotes()
             throws IOException, InterruptedException {
 
@@ -109,6 +104,7 @@ public class MarketDataService {
         return response.body();
     }
 
+    // JSON verisini MarketQuote nesnelerine dönüştür
     public List<MarketQuote> fetchMarketQuotes()
             throws IOException, InterruptedException {
 
@@ -125,9 +121,7 @@ public class MarketDataService {
         JsonArray banks = root.getAsJsonArray("veri");
 
         if (banks == null) {
-            throw new IllegalArgumentException(
-                    "Bank data not found in API response."
-            );
+            throw new IllegalArgumentException("Bank data not found.");
         }
 
         List<MarketQuote> quotes = new ArrayList<>();
@@ -136,11 +130,9 @@ public class MarketDataService {
 
             JsonObject bank = bankElement.getAsJsonObject();
 
-            JsonElement unreadable = bank.get("okunamiyor");
-
-            if (unreadable != null
-                    && !unreadable.isJsonNull()
-                    && unreadable.getAsBoolean()) {
+            if (bank.has("okunamiyor")
+                    && !bank.get("okunamiyor").isJsonNull()
+                    && bank.get("okunamiyor").getAsBoolean()) {
                 continue;
             }
 
@@ -155,17 +147,16 @@ public class MarketDataService {
 
             for (JsonElement currencyElement : currencies) {
 
-                JsonObject currency =
-                        currencyElement.getAsJsonObject();
+                JsonObject currency = currencyElement.getAsJsonObject();
 
-                String assetCode =
-                        currency.get("kod").getAsString();
+                String assetCode = currency.get("kod").getAsString();
 
                 if (!TARGET_ASSETS.contains(assetCode)) {
                     continue;
                 }
 
                 try {
+
                     String assetName =
                             currency.get("ad").getAsString();
 
@@ -198,9 +189,10 @@ public class MarketDataService {
                     quotes.add(quote);
 
                 } catch (RuntimeException e) {
+
                     System.err.println(
-                            "Invalid quote: " + bankName
-                            + " - " + assetCode
+                            "Invalid quote: "
+                            + bankName + " - " + assetCode
                     );
                 }
             }
