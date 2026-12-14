@@ -1,0 +1,44 @@
+/*
+ * BANKING SYSTEM TODO
+ *
+ * Done:
+ * [x] Customers can register and log in.
+ * [x] Customers can open checking and savings accounts.
+ * [x] Customers can deposit, withdraw, transfer, and pay bills.
+ * [x] Account owners are checked before account operations.
+ * [x] Customers and admins have console menus.
+ * [x] Admins can view and manage accounts, customers, and service requests.
+ *
+ * Next tasks, in order:
+ *
+ * 1. Add tests.
+ *    - Test customer and admin login.
+ *    - Test that customers cannot use another customer's account.
+ *    - Test deposits, withdrawals, transfers, and bill payments.
+ *    - Test admin actions and service request order.
+ *
+ * 2. Fix known problems.
+ *    - Clear the old login state when a new customer or admin logs in.
+ *    - Always process HIGH priority requests before MEDIUM and LOW requests. // buna gerek yokmuymuş bişi dedinmi anında yapıyo zaten
+ *    - If a transfer fails, return the sender's money and record the return correctly.
+ *
+ * 3. Make money handling safer.
+ *    - Reject invalid values such as NaN and infinity in all account operations.
+ *    - Do not use double for money; use cents stored as whole numbers or BigDecimal.
+ *    - Decide when the overdraft limit can be used, then apply the same rule to transfers and bills.
+ *
+ * 4. Improve transaction history.
+ *    - Save the bill type, such as electricity or water.
+ *    - Show whether a transfer was sent or received.
+ *    - Record admin balance changes and returned money clearly.
+ *
+ * 5. Improve security.
+ *    - Keep customer and account maps private; do not let other code change them directly.
+ *    - Do not save passwords as plain text.
+ *    - Do not keep the admin password in the source code.
+ *    - Check admin access before every admin-only action.
+ *
+ * 6. Save data between runs.
+ *    - Store customers, accounts, balances, and transaction history so they remain after the program closes.
+ */
+ // ai generated todo list men
