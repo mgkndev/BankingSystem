@@ -106,13 +106,13 @@ public class BankApp extends Application {
         root.setStyle("-fx-background-color: linear-gradient(to bottom right, #0f172a, #1e293b);");
 
         VBox authCard = new VBox(20);
-        authCard.setMaxWidth(440);
-        authCard.setPadding(new Insets(35));
-        authCard.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 16;");
-        authCard.setEffect(new DropShadow(25, Color.rgb(0, 0, 0, 0.35)));
+        authCard.setMaxWidth(470);
+        authCard.setPadding(new Insets(42));
+        authCard.setStyle("-fx-background-color: linear-gradient(to bottom right, #ffffff, #f5f8ff); -fx-background-radius: 24; -fx-border-color: #dbe6f5; -fx-border-radius: 24;");
+        authCard.setEffect(new DropShadow(34, Color.rgb(0, 0, 0, 0.32)));
 
         Label brandTitle = new Label("COREBANK");
-        brandTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 26));
+        brandTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 30));
         brandTitle.setTextFill(Color.web("#0f172a"));
 
         Label brandSub = new Label("Digital Banking & Management Simulation");
@@ -216,15 +216,15 @@ public class BankApp extends Application {
         centerWrapper.setPadding(new Insets(30));
         root.setCenter(centerWrapper);
 
-        primaryStage.setScene(new Scene(root, 1150, 780));
+        primaryStage.setScene(new Scene(root, 1360, 860));
     }
 
     private void showCustomerDashboard(Customer customer) {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: #f1f5f9;");
+        root.setStyle("-fx-background-color: #f3f6fb;");
 
         StackPane contentArea = new StackPane();
-        contentArea.setPadding(new Insets(25));
+        contentArea.setPadding(new Insets(30, 34, 30, 34));
 
         HBox accountCardsContainer = new HBox(15);
         ComboBox<String> cmbOpAccount = createStyledComboBox(280);
@@ -409,6 +409,7 @@ public class BankApp extends Application {
         TableView<Transaction> txTable = new TableView<>();
         txTable.setPrefHeight(200);
         txTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        txTable.setStyle("-fx-font-family: 'Segoe UI'; -fx-font-size: 12px;");
 
         TableColumn<Transaction, String> colType = new TableColumn<>("Transaction Type");
         colType.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getType().toString()));
@@ -511,14 +512,21 @@ public class BankApp extends Application {
         contentArea.getChildren().add(pageAccounts);
 
         VBox sidebar = new VBox(8);
-        sidebar.setPrefWidth(220);
-        sidebar.setPadding(new Insets(20, 12, 20, 12));
-        sidebar.setStyle("-fx-background-color: #0f172a;");
+        sidebar.setPrefWidth(258);
+        sidebar.setPadding(new Insets(26, 16, 22, 16));
+        sidebar.setStyle("-fx-background-color: linear-gradient(to bottom, #101b31, #172b49); -fx-border-color: #263b5c; -fx-border-width: 0 1 0 0;");
 
-        Label userBadge = new Label("👤 " + customer.getName() + "\nID: " + customer.getId());
+        Label sideBrand = new Label("COREBANK");
+        sideBrand.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 21));
+        sideBrand.setTextFill(Color.WHITE);
+        sideBrand.setPadding(new Insets(2, 10, 18, 10));
+
+        Label userBadge = new Label("👤  " + customer.getName() + "\nCUSTOMER ID  " + customer.getId());
         userBadge.setTextFill(Color.web("#e2e8f0"));
         userBadge.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
-        userBadge.setPadding(new Insets(0, 0, 15, 8));
+        userBadge.setPadding(new Insets(14, 10, 18, 10));
+        userBadge.setMaxWidth(Double.MAX_VALUE);
+        userBadge.setStyle("-fx-background-color: #203653; -fx-background-radius: 12;");
 
         Button navAccounts = createSidebarButton("💳  My Accounts");
         Button navOperations = createSidebarButton("💸  Transactions");
@@ -892,13 +900,14 @@ refreshCardsPage.run();
         btnLogout.setMaxWidth(Double.MAX_VALUE);
         btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
 
-        sidebar.getChildren().addAll(userBadge, new Separator(),navAccounts, navOperations, navHistory,navSupport, navCards, navMarket,spacer, btnLogout);
+        sidebar.getChildren().addAll(sideBrand, userBadge, new Separator(), navAccounts, navOperations, navHistory, navSupport, navCards, navMarket, spacer, btnLogout);
 
+        root.setTop(createTopBar("CUSTOMER DASHBOARD", "Your personal banking overview", customer.getName()));
         root.setLeft(sidebar);
         root.setCenter(contentArea);
         root.setBottom(createConsolePane());
 
-        primaryStage.setScene(new Scene(root, 1150, 780));
+        primaryStage.setScene(new Scene(root, 1360, 860));
     }
 
     private VBox createMarketPage() {
@@ -931,6 +940,7 @@ refreshCardsPage.run();
 
         TableView<MarketQuote> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setStyle("-fx-font-family: 'Segoe UI'; -fx-font-size: 12px;");
         table.setPlaceholder(new Label("No market data available."));
         table.setPrefHeight(470);
 
@@ -1078,10 +1088,10 @@ refreshCardsPage.run();
 
     private void showAdminDashboard() {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: #f1f5f9;");
+        root.setStyle("-fx-background-color: #f3f6fb;");
 
         StackPane adminContent = new StackPane();
-        adminContent.setPadding(new Insets(20));
+        adminContent.setPadding(new Insets(28));
 
         ComboBox<String> cmbAllAccounts = createStyledComboBox(300);
         ComboBox<String> cmbAllCustomers = createStyledComboBox(340);
@@ -1089,6 +1099,7 @@ refreshCardsPage.run();
         TableView<Account> accTable = new TableView<>();
         accTable.setPrefHeight(260);
         accTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        accTable.setStyle("-fx-font-family: 'Segoe UI'; -fx-font-size: 12px;");
 
         TableColumn<Account, String> colAccNo = new TableColumn<>("Account No");
         colAccNo.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getAccountNumber()));
@@ -1117,6 +1128,7 @@ refreshCardsPage.run();
         TableView<Customer> custTable = new TableView<>();
         custTable.setPrefHeight(260);
         custTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        custTable.setStyle("-fx-font-family: 'Segoe UI'; -fx-font-size: 12px;");
 
         TableColumn<Customer, String> colCustId = new TableColumn<>("Customer ID");
         colCustId.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().getId())));
@@ -1349,6 +1361,7 @@ refreshCardsPage.run();
 
         TableView<CardRequest> cardRequestTable = new TableView<>();
         cardRequestTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        cardRequestTable.setStyle("-fx-font-family: 'Segoe UI'; -fx-font-size: 12px;");
         cardRequestTable.setPrefHeight(420);
         cardRequestTable.setPlaceholder(new Label("There are no pending card applications."));
 
@@ -1462,14 +1475,21 @@ refreshCardsPage.run();
         adminContent.getChildren().add(pageQueue);
 
         VBox adminSidebar = new VBox(8);
-        adminSidebar.setPrefWidth(220);
-        adminSidebar.setPadding(new Insets(20, 12, 20, 12));
-        adminSidebar.setStyle("-fx-background-color: #0f172a;");
+        adminSidebar.setPrefWidth(258);
+        adminSidebar.setPadding(new Insets(26, 16, 22, 16));
+        adminSidebar.setStyle("-fx-background-color: linear-gradient(to bottom, #101b31, #172b49); -fx-border-color: #263b5c; -fx-border-width: 0 1 0 0;");
 
-        Label adminBadge = new Label("🛡️ ADMIN PANEL\nSystem Administrator");
+        Label sideBrand = new Label("COREBANK");
+        sideBrand.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 21));
+        sideBrand.setTextFill(Color.WHITE);
+        sideBrand.setPadding(new Insets(2, 10, 18, 10));
+
+        Label adminBadge = new Label("🛡️  ADMINISTRATOR\nSYSTEM CONTROL");
         adminBadge.setTextFill(Color.web("#e2e8f0"));
         adminBadge.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
-        adminBadge.setPadding(new Insets(0, 0, 15, 8));
+        adminBadge.setPadding(new Insets(14, 10, 18, 10));
+        adminBadge.setMaxWidth(Double.MAX_VALUE);
+        adminBadge.setStyle("-fx-background-color: #203653; -fx-background-radius: 12;");
 
         Button navQueue = createSidebarButton("🚨  Priority Queue");
         Button navCardRequests = createSidebarButton("💳  Card Applications");
@@ -1495,16 +1515,51 @@ refreshCardsPage.run();
         btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
 
         adminSidebar.getChildren().addAll(
-                adminBadge, new Separator(),
+                sideBrand, adminBadge, new Separator(),
                 navQueue, navCardRequests, navManage, navRecords, navMarket,
                 spacer, btnLogout
         );
 
+        root.setTop(createTopBar("ADMIN CONTROL CENTER", "Manage customers, accounts and banking services", "SYSTEM ADMIN"));
         root.setLeft(adminSidebar);
         root.setCenter(adminContent);
         root.setBottom(createConsolePane());
 
-        primaryStage.setScene(new Scene(root, 1150, 780));
+        primaryStage.setScene(new Scene(root, 1360, 860));
+    }
+
+    private HBox createTopBar(String titleText, String subtitleText, String userText) {
+        HBox bar = new HBox(18);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(18, 34, 18, 34));
+        bar.setStyle("-fx-background-color: #ffffff; -fx-border-color: #e6ebf2; -fx-border-width: 0 0 1 0;");
+
+        VBox titles = new VBox(4);
+        Label title = new Label(titleText);
+        title.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 18));
+        title.setTextFill(Color.web("#14243d"));
+        Label subtitle = new Label(subtitleText);
+        subtitle.setFont(Font.font("Segoe UI", 12));
+        subtitle.setTextFill(Color.web("#8290a5"));
+        titles.getChildren().addAll(title, subtitle);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Label secure = new Label("●  SECURE SESSION");
+        secure.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10));
+        secure.setTextFill(Color.web("#0f9f79"));
+        secure.setPadding(new Insets(9, 12, 9, 12));
+        secure.setStyle("-fx-background-color: #e8f8f2; -fx-background-radius: 18;");
+
+        Label brand = new Label(userText);
+        brand.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
+        brand.setTextFill(Color.web("#263b59"));
+        brand.setPadding(new Insets(10, 15, 10, 15));
+        brand.setStyle("-fx-background-color: #f0f4fa; -fx-background-radius: 18; -fx-border-color: #e2e9f3; -fx-border-radius: 18;");
+
+        bar.getChildren().addAll(titles, spacer, secure, brand);
+        return bar;
     }
 
     private void selectMatchingAccount(ComboBox<String> cmb, String previousSelection) {
@@ -1528,7 +1583,7 @@ refreshCardsPage.run();
         searchButton.setMinSize(36, 36);
         searchButton.setPrefSize(36, 36);
         searchButton.setMaxSize(36, 36);
-        searchButton.setStyle("-fx-background-color: #e2e8f0; -fx-background-radius: 6; -fx-cursor: hand;");
+        searchButton.setStyle("-fx-background-color: #e8eef7; -fx-background-radius: 10; -fx-border-color: #dce5f0; -fx-border-radius: 10; -fx-cursor: hand;");
         searchButton.setOnAction(event -> showAccountSearchDialog(accountSelector));
 
         HBox picker = new HBox(6, accountSelector, searchButton);
@@ -1679,119 +1734,131 @@ refreshCardsPage.run();
     }
 
     private VBox createAccountSummaryCard(Account acc) {
-        VBox card = new VBox(6);
-        card.setPrefWidth(230);
-        card.setPadding(new Insets(15));
+        VBox card = new VBox(9);
+        card.setPrefWidth(275);
+        card.setMinWidth(245);
+        card.setPadding(new Insets(21));
         boolean isChecking = acc instanceof CheckingAccount;
-        String accent = isChecking ? "#2563eb" : "#059669";
+        String accent = isChecking ? "#5b8def" : "#18b88a";
+        String dark = isChecking ? "#142b50" : "#123c39";
 
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 10; -fx-border-color: " + accent + "; -fx-border-width: 0 0 0 4;");
-        card.setEffect(new DropShadow(8, Color.rgb(0, 0, 0, 0.08)));
+        card.setStyle("-fx-background-color: linear-gradient(to bottom right, " + dark + ", " + (isChecking ? "#244d83" : "#17665a") + "); -fx-background-radius: 18; -fx-border-color: " + accent + "; -fx-border-width: 1; -fx-border-radius: 18;");
+        card.setEffect(new DropShadow(15, Color.rgb(20, 39, 68, 0.16)));
 
-        Label lblType = new Label(acc.getAccountType().toUpperCase());
-        lblType.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
-        lblType.setTextFill(Color.web(accent));
+        Label lblType = new Label(acc.getAccountType().toUpperCase(Locale.ROOT));
+        lblType.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10));
+        lblType.setTextFill(Color.web("#c9dcf7"));
 
-        Label lblAccNo = new Label(acc.getAccountNumber());
-        lblAccNo.setFont(Font.font("Consolas", FontWeight.BOLD, 14));
-        lblAccNo.setTextFill(Color.web("#334155"));
+        Label lblAccNo = new Label("ACCOUNT  •  " + acc.getAccountNumber());
+        lblAccNo.setFont(Font.font("Consolas", FontWeight.BOLD, 12));
+        lblAccNo.setTextFill(Color.web("#e3edf9"));
 
-        Label lblBalance = new Label(String.format("$%.2f", acc.getBalance()));
-        lblBalance.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 20));
-        lblBalance.setTextFill(Color.web("#0f172a"));
+        Label balanceCaption = new Label("AVAILABLE BALANCE");
+        balanceCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 9));
+        balanceCaption.setTextFill(Color.web("#b8cbe2"));
+        Label lblBalance = new Label(String.format(Locale.US, "$%,.2f", acc.getBalance()));
+        lblBalance.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 25));
+        lblBalance.setTextFill(Color.WHITE);
 
-        card.getChildren().addAll(lblType, lblAccNo, lblBalance);
+        Region line = new Region();
+        line.setPrefHeight(1);
+        line.setStyle("-fx-background-color: #ffffff30;");
 
+        Label extra = new Label();
+        extra.setFont(Font.font("Segoe UI", 10));
+        extra.setTextFill(Color.web("#d2e0ef"));
         if (isChecking) {
-            double limit = ((CheckingAccount) acc).getOverdraftLimit();
-            Label lblLimit = new Label("Overdraft Limit: $" + limit);
-            lblLimit.setFont(Font.font("Segoe UI", 11));
-            lblLimit.setTextFill(Color.web("#64748b"));
-            card.getChildren().add(lblLimit);
+            extra.setText("Overdraft limit  •  $" + String.format(Locale.US, "%.2f", ((CheckingAccount) acc).getOverdraftLimit()));
         } else if (acc instanceof SavingsAccount) {
-            double rate = ((SavingsAccount) acc).getInterestRate();
-            Label lblRate = new Label("Interest Rate: " + rate + "%");
-            lblRate.setFont(Font.font("Segoe UI", 11));
-            lblRate.setTextFill(Color.web("#64748b"));
-            card.getChildren().add(lblRate);
+            extra.setText("Annual interest  •  " + ((SavingsAccount) acc).getInterestRate() + "%");
         }
+        card.getChildren().addAll(lblType, lblAccNo, balanceCaption, lblBalance, line, extra);
         return card;
     }
 
     private VBox createWhiteCard(String titleText) {
-        VBox card = new VBox(12);
-        card.setPadding(new Insets(18));
-        card.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 12;");
-        card.setEffect(new DropShadow(10, Color.rgb(0, 0, 0, 0.06)));
+        VBox card = new VBox(15);
+        card.setPadding(new Insets(24));
+        card.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 18; -fx-border-color: #e7edf5; -fx-border-radius: 18;");
+        card.setEffect(new DropShadow(13, Color.rgb(31, 55, 90, 0.055)));
 
         Label title = new Label(titleText);
-        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
-        title.setTextFill(Color.web("#1e293b"));
-
-        card.getChildren().addAll(title, new Separator());
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
+        title.setTextFill(Color.web("#1a2b45"));
+        Separator separator = new Separator();
+        separator.setStyle("-fx-opacity: 0.55;");
+        card.getChildren().addAll(title, separator);
         return card;
     }
 
     private ComboBox<String> createStyledComboBox(double width) {
         ComboBox<String> cmb = new ComboBox<>();
         cmb.setPrefWidth(width);
-        cmb.setPrefHeight(36);
-        cmb.setStyle("-fx-font-size: 13px; -fx-background-color: #f8fafc; -fx-border-color: #cbd5e1; -fx-border-radius: 6;");
+        cmb.setPrefHeight(43);
+        cmb.setStyle("-fx-font-family: 'Segoe UI'; -fx-font-size: 13px; -fx-background-color: #f7f9fc; -fx-border-color: #dce5f0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 2 7;");
         return cmb;
     }
 
     private TextField createStyledTextField(String prompt) {
         TextField tf = new TextField();
         tf.setPromptText(prompt);
-        tf.setPrefHeight(36);
-        tf.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 0 10; -fx-font-size: 13px;");
+        tf.setPrefHeight(43);
+        tf.setStyle("-fx-font-family: 'Segoe UI'; -fx-background-color: #f7f9fc; -fx-border-color: #dce5f0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 0 14; -fx-font-size: 13px; -fx-text-fill: #172b46; -fx-prompt-text-fill: #98a5b7;");
         return tf;
     }
 
     private PasswordField createStyledPasswordField(String prompt) {
         PasswordField pf = new PasswordField();
         pf.setPromptText(prompt);
-        pf.setPrefHeight(36);
-        pf.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #cbd5e1; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 0 10; -fx-font-size: 13px;");
+        pf.setPrefHeight(43);
+        pf.setStyle("-fx-font-family: 'Segoe UI'; -fx-background-color: #f7f9fc; -fx-border-color: #dce5f0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 0 14; -fx-font-size: 13px; -fx-text-fill: #172b46; -fx-prompt-text-fill: #98a5b7;");
         return pf;
     }
 
     private Label createFieldLabel(String text) {
         Label lbl = new Label(text);
-        lbl.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 12));
-        lbl.setTextFill(Color.web("#475569"));
+        lbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
+        lbl.setTextFill(Color.web("#62728a"));
         return lbl;
     }
 
     private Button createPrimaryButton(String text, String hexColor) {
         Button btn = new Button(text);
-        btn.setStyle("-fx-background-color: " + hexColor + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 8 15; -fx-background-radius: 7; -fx-cursor: hand;");
+        btn.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+        btn.setTextFill(Color.WHITE);
+        btn.setPadding(new Insets(11, 18, 11, 18));
+        btn.setStyle("-fx-background-color: " + hexColor + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 10; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.13), 8, 0, 0, 2);");
+        btn.setOnMouseEntered(e -> btn.setOpacity(0.88));
+        btn.setOnMouseExited(e -> btn.setOpacity(1.0));
         return btn;
     }
 
     private Button createSidebarButton(String text) {
         Button btn = new Button(text);
         btn.setMaxWidth(Double.MAX_VALUE);
+        btn.setMinHeight(45);
         btn.setAlignment(Pos.CENTER_LEFT);
-        btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #cbd5e1; -fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 10 14; -fx-background-radius: 8; -fx-cursor: hand;");
-        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: #1e293b; -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 10 14; -fx-background-radius: 8; -fx-cursor: hand;"));
-        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #cbd5e1; -fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 10 14; -fx-background-radius: 8; -fx-cursor: hand;"));
+        String normal = "-fx-background-color: transparent; -fx-text-fill: #aebed2; -fx-font-family: 'Segoe UI'; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 12 15; -fx-background-radius: 10; -fx-cursor: hand;";
+        String hover = "-fx-background-color: #263f60; -fx-text-fill: white; -fx-font-family: 'Segoe UI'; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 12 15; -fx-background-radius: 10; -fx-cursor: hand; -fx-border-color: #3c5d83; -fx-border-radius: 10;";
+        btn.setStyle(normal);
+        btn.setOnMouseEntered(e -> btn.setStyle(hover));
+        btn.setOnMouseExited(e -> btn.setStyle(normal));
         return btn;
     }
 
     private VBox createConsolePane() {
-        VBox box = new VBox(4);
-        box.setPadding(new Insets(8, 20, 10, 20));
-        box.setStyle("-fx-background-color: #e2e8f0; -fx-border-color: #cbd5e1; -fx-border-width: 1 0 0 0;");
+        VBox box = new VBox(5);
+        box.setPadding(new Insets(10, 22, 12, 22));
+        box.setStyle("-fx-background-color: #101b2d; -fx-border-color: #253750; -fx-border-width: 1 0 0 0;");
 
-        Label lbl = new Label("Live System Logs:");
-        lbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
-        lbl.setTextFill(Color.web("#475569"));
+        Label lbl = new Label("SYSTEM ACTIVITY  /  LIVE LOGS");
+        lbl.setFont(Font.font("Segoe UI", FontWeight.BOLD, 9));
+        lbl.setTextFill(Color.web("#8ea3bd"));
 
         consoleOutput = new TextArea();
         consoleOutput.setEditable(false);
-        consoleOutput.setPrefHeight(100);
-        consoleOutput.setStyle("-fx-font-family: 'Consolas'; -fx-font-size: 12px;");
+        consoleOutput.setPrefHeight(72);
+        consoleOutput.setStyle("-fx-control-inner-background: #0b1422; -fx-text-fill: #b9cbe2; -fx-font-family: 'Consolas'; -fx-font-size: 10px; -fx-background-color: #0b1422; -fx-background-radius: 8;");
 
         box.getChildren().addAll(lbl, consoleOutput);
         return box;
