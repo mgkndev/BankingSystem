@@ -1,3 +1,4 @@
+
 package service;
 
 import java.io.BufferedReader;
@@ -9,6 +10,9 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 
 import model.Account;
+import model.BankCard;
+import model.CardRequest;
+import model.CardStatus;
 import model.CheckingAccount;
 import model.Customer;
 import model.SavingsAccount;
@@ -26,8 +30,12 @@ public class DataManager {
     private static final String TRANSACTIONS_FILE = DATA_DIR + "/transactions.txt";
     private static final String REQUESTS_FILE = DATA_DIR + "/requests.txt";
 
-    public static void saveAll(BankService bankService) {
+    private static final String CARDS_FILE = DATA_DIR + "/bank_cards.txt";
+    private static final String CARD_REQUESTS_FILE = DATA_DIR + "/card_requests.txt";
+
+    public static void saveAll(BankService bankService, CardService cardService) {
         File dir = new File(DATA_DIR);
+
         if (!dir.exists()) {
             dir.mkdirs();
         }
@@ -35,10 +43,13 @@ public class DataManager {
         saveCustomers();
         saveAccountsAndTransactions();
         saveServiceRequests(bankService);
+        saveCards(cardService);
+        saveCardRequests(cardService);
     }
 
-    public static void loadAll(BankService bankService) {
+    public static void loadAll(BankService bankService, CardService cardService) {
         File dir = new File(DATA_DIR);
+
         if (!dir.exists()) {
             return;
         }
@@ -47,6 +58,8 @@ public class DataManager {
         loadAccounts();
         loadTransactions();
         loadServiceRequests(bankService);
+        loadCards(cardService);
+        loadCardRequests(cardService);
     }
 
     private static void saveCustomers() {
@@ -66,21 +79,32 @@ public class DataManager {
 
             for (Account acc : CreateAccount.getAccounts().values()) {
                 String type = (acc instanceof CheckingAccount) ? "CHECKING" : "SAVINGS";
+
                 double extra = (acc instanceof CheckingAccount)
                         ? ((CheckingAccount) acc).getOverdraftLimit()
                         : ((SavingsAccount) acc).getInterestRate();
 
-                accWriter.write(acc.getAccountNumber() + "|" + type + "|" + acc.getCustomer().getId() + "|" + acc.getBalance() + "|" + extra);
+                accWriter.write(
+                        acc.getAccountNumber() + "|" + type + "|" +
+                        acc.getCustomer().getId() + "|" + acc.getBalance() + "|" + extra
+                );
                 accWriter.newLine();
 
                 Node current = acc.getHistory().getHead();
+
                 while (current != null) {
                     Transaction tx = current.getTransaction();
-                    txWriter.write(acc.getAccountNumber() + "|" + tx.getType() + "|" + tx.getAmount() + "|" + tx.getBalanceAfter() + "|" + tx.getTime());
+
+                    txWriter.write(
+                            acc.getAccountNumber() + "|" + tx.getType() + "|" +
+                            tx.getAmount() + "|" + tx.getBalanceAfter() + "|" + tx.getTime()
+                    );
                     txWriter.newLine();
+
                     current = current.getNext();
                 }
             }
+
         } catch (IOException e) {
             System.out.println("Error saving accounts and transactions: " + e.getMessage());
         }
@@ -89,11 +113,57 @@ public class DataManager {
     private static void saveServiceRequests(BankService bankService) {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(REQUESTS_FILE))) {
             for (ServiceRequest req : bankService.getPendingRequests()) {
-                writer.write(req.getCustomer().getId() + "|" + req.getUrgency() + "|" + escape(req.getDescription()));
+                writer.write(
+                        req.getCustomer().getId() + "|" +
+                        req.getUrgency() + "|" +
+                        escape(req.getDescription())
+                );
                 writer.newLine();
             }
         } catch (IOException e) {
             System.out.println("Error saving service requests: " + e.getMessage());
+        }
+    }
+
+    // Kartları dosyaya kaydeder.
+    private static void saveCards(CardService cardService) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(CARDS_FILE))) {
+
+            for (BankCard card : cardService.getAllCardsForPersistence()) {
+                writer.write(
+                        card.getCardId() + "|" +
+                        card.getCustomerId() + "|" +
+                        card.getAccountNumber() + "|" +
+                        card.getIssueDate() + "|" +
+                        card.isActive()
+                );
+
+                writer.newLine();
+            }
+
+        } catch (IOException e) {
+            System.out.println("Error saving cards: " + e.getMessage());
+        }
+    }
+
+    // Bütün kart başvurularını, durumlarıyla birlikte kaydeder.
+    private static void saveCardRequests(CardService cardService) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(CARD_REQUESTS_FILE))) {
+
+            for (CardRequest request : cardService.getAllRequestsForPersistence()) {
+                writer.write(
+                        request.getRequestId() + "|" +
+                        request.getCustomerId() + "|" +
+                        request.getAccountNumber() + "|" +
+                        request.getStatus() + "|" +
+                        request.getRequestDate()
+                );
+
+                writer.newLine();
+            }
+
+        } catch (IOException e) {
+            System.out.println("Error saving card requests: " + e.getMessage());
         }
     }
 
@@ -103,14 +173,21 @@ public class DataManager {
 
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
+
             while ((line = reader.readLine()) != null) {
                 String[] parts = line.split("\\|", 3);
                 if (parts.length < 3) continue;
+
                 int id = Integer.parseInt(parts[0]);
                 String name = unescape(parts[1]);
                 String password = unescape(parts[2]);
-                CreateCustomer.getCustomers().put(id, new Customer(name, id, password));
+
+                CreateCustomer.getCustomers().put(
+                        id,
+                        new Customer(name, id, password)
+                );
             }
+
         } catch (Exception e) {
             System.out.println("Error loading customers: " + e.getMessage());
         }
@@ -122,9 +199,11 @@ public class DataManager {
 
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
+
             while ((line = reader.readLine()) != null) {
                 String[] parts = line.split("\\|", 5);
                 if (parts.length < 5) continue;
+
                 String accNo = parts[0];
                 String type = parts[1];
                 int customerId = Integer.parseInt(parts[2]);
@@ -135,16 +214,19 @@ public class DataManager {
                 if (owner == null) continue;
 
                 Account acc;
+
                 if ("CHECKING".equals(type)) {
                     acc = new CheckingAccount(owner, accNo, extra);
                 } else {
                     acc = new SavingsAccount(owner, accNo, extra);
                 }
+
                 acc.setBalance(balance);
 
                 int numericSuffix = extractCounter(accNo);
                 CreateAccount.putLoadedAccount(acc, numericSuffix + 1);
             }
+
         } catch (Exception e) {
             System.out.println("Error loading accounts: " + e.getMessage());
         }
@@ -156,9 +238,11 @@ public class DataManager {
 
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
+
             while ((line = reader.readLine()) != null) {
                 String[] parts = line.split("\\|", 5);
                 if (parts.length < 5) continue;
+
                 String accNo = parts[0];
                 TransactionType type = TransactionType.valueOf(parts[1]);
                 double amount = Double.parseDouble(parts[2]);
@@ -166,10 +250,14 @@ public class DataManager {
                 LocalDateTime time = LocalDateTime.parse(parts[4]);
 
                 Account acc = CreateAccount.getAccounts().get(accNo);
+
                 if (acc != null) {
-                    acc.getHistory().addTransaction(new Transaction(type, amount, balanceAfter, time));
+                    acc.getHistory().addTransaction(
+                            new Transaction(type, amount, balanceAfter, time)
+                    );
                 }
             }
+
         } catch (Exception e) {
             System.out.println("Error loading transactions: " + e.getMessage());
         }
@@ -181,20 +269,106 @@ public class DataManager {
 
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
+
             while ((line = reader.readLine()) != null) {
                 String[] parts = line.split("\\|", 3);
                 if (parts.length < 3) continue;
+
                 int customerId = Integer.parseInt(parts[0]);
                 Urgency urgency = Urgency.valueOf(parts[1]);
                 String desc = unescape(parts[2]);
 
                 Customer customer = CreateCustomer.getCustomers().get(customerId);
+
                 if (customer != null) {
                     bankService.addServiceRequest(customer, desc, urgency);
                 }
             }
+
         } catch (Exception e) {
             System.out.println("Error loading service requests: " + e.getMessage());
+        }
+    }
+
+    // Kayıtlı kartları yükler.
+    private static void loadCards(CardService cardService) {
+        File file = new File(CARDS_FILE);
+        if (!file.exists()) return;
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                String[] parts = line.split("\\|", 5);
+                if (parts.length < 5) continue;
+
+                String cardId = parts[0];
+                int customerId = Integer.parseInt(parts[1]);
+                String accountNumber = parts[2];
+                LocalDateTime issueDate = LocalDateTime.parse(parts[3]);
+                boolean active = Boolean.parseBoolean(parts[4]);
+
+                Account account = CreateAccount.getAccounts().get(accountNumber);
+
+                if (account == null ||
+                        account.getCustomer().getId() != customerId) {
+                    continue;
+                }
+
+                BankCard card = new BankCard(
+                        cardId,
+                        customerId,
+                        accountNumber,
+                        issueDate,
+                        active
+                );
+
+                cardService.loadCard(card);
+            }
+
+        } catch (Exception e) {
+            System.out.println("Error loading cards: " + e.getMessage());
+        }
+    }
+
+    // Kart başvurularını yükler.
+    private static void loadCardRequests(CardService cardService) {
+        File file = new File(CARD_REQUESTS_FILE);
+        if (!file.exists()) return;
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                String[] parts = line.split("\\|", 5);
+                if (parts.length < 5) continue;
+
+                String requestId = parts[0];
+                int customerId = Integer.parseInt(parts[1]);
+                String accountNumber = parts[2];
+                CardStatus status = CardStatus.valueOf(parts[3]);
+                LocalDateTime requestDate = LocalDateTime.parse(parts[4]);
+
+                Account account = CreateAccount.getAccounts().get(accountNumber);
+
+                if (account == null ||
+                        account.getCustomer().getId() != customerId) {
+                    continue;
+                }
+
+                CardRequest request = new CardRequest(
+                        customerId,
+                        accountNumber,
+                        status,
+                        requestId,
+                        requestDate
+                );
+
+                cardService.loadRequest(request);
+            }
+
+        } catch (Exception e) {
+            System.out.println("Error loading card requests: " + e.getMessage());
         }
     }
 

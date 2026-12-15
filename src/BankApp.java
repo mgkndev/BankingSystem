@@ -7,30 +7,54 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.TreeSet;
 
-import javafx.application.Application;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.application.Application;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.concurrent.Task;
-import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.*;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Separator;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.effect.DropShadow;
-import javafx.scene.layout.*;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
 import javafx.util.Duration;
-
 import model.Account;
+import model.BankCard;
+import model.CardRequest;
 import model.CheckingAccount;
 import model.Customer;
 import model.MarketQuote;
@@ -42,6 +66,7 @@ import model.Urgency;
 import service.AdminService;
 import service.AuthService;
 import service.BankService;
+import service.CardService;
 import service.CreateAccount;
 import service.CreateCustomer;
 import service.DataManager;
@@ -58,6 +83,7 @@ public class BankApp extends Application {
     private final BankService bankService = new BankService();
     private final AdminService adminService = new AdminService();
     private final SearchService searchService = new SearchService();
+    private final CardService cardService = new CardService();
 
     private Stage primaryStage;
     private TextArea consoleOutput;
@@ -67,9 +93,9 @@ public class BankApp extends Application {
     @Override
     public void start(Stage primaryStage) {
         this.primaryStage = primaryStage;
-        DataManager.loadAll(bankService);
+        DataManager.loadAll(bankService, cardService);
         primaryStage.setTitle("CoreBank Pro | Banking & Data Structures Simulation");
-        primaryStage.setOnCloseRequest(e -> { stopMarketRefreshTimer(); DataManager.saveAll(bankService); });
+        primaryStage.setOnCloseRequest(e -> { stopMarketRefreshTimer(); DataManager.saveAll(bankService, cardService); });
         showAuthScreen();
         primaryStage.show();
     }
@@ -498,13 +524,365 @@ public class BankApp extends Application {
         Button navOperations = createSidebarButton("💸  Transactions");
         Button navHistory = createSidebarButton("🔗  History (LinkedList)");
         Button navSupport = createSidebarButton("🎧  Service Request");
+        Button navCards = createSidebarButton("💳  My Cards");
         Button navMarket = createSidebarButton("📈  Market Rates");
         VBox pageMarket = createMarketPage();
+
+
+VBox pageCards = new VBox(18);
+
+VBox cardRequestPanel = createWhiteCard("Request a Bank Card");
+
+ComboBox<String> cmbCardAccount = createStyledComboBox(300);
+cmbCardAccount.setPromptText("Select an account");
+
+// Account list is populated by refreshCardsPage so it stays up to date.
+Button btnRequestCard = createPrimaryButton(
+        "Request Bank Card", "#2563eb"
+);
+
+VBox issuedCardsContainer = new VBox(12);
+VBox requestsContainer = new VBox(10);
+
+Runnable refreshCardsPage = () -> {
+
+    // Refresh the customer's account list whenever the Cards page is opened.
+    String previousCardAccount = cmbCardAccount.getValue();
+    cmbCardAccount.getItems().clear();
+
+    List<Account> customerCardAccounts = getCustomerAccounts(customer);
+    for (Account acc : customerCardAccounts) {
+        cmbCardAccount.getItems().add(
+                acc.getAccountNumber() + " | " + acc.getAccountType()
+        );
+    }
+
+    selectMatchingAccount(cmbCardAccount, previousCardAccount);
+
+    if (customerCardAccounts.isEmpty()) {
+        cmbCardAccount.setPromptText("No bank accounts available");
+        btnRequestCard.setDisable(true);
+    } else {
+        cmbCardAccount.setPromptText("Select an account");
+        btnRequestCard.setDisable(false);
+    }
+
+    issuedCardsContainer.getChildren().clear();
+    requestsContainer.getChildren().clear();
+
+    // CUSTOMER'S ISSUED CARDS
+    List<BankCard> myCards = cardService.getCustomerCards();
+
+    if (myCards.isEmpty()) {
+        issuedCardsContainer.getChildren().add(
+                new Label("You do not have any issued cards yet.")
+        );
+    } else {
+        for (BankCard bankCard : myCards) {
+
+            String cardId = bankCard.getCardId();
+            String cardReferenceValue = cardId.substring(0, Math.min(8, cardId.length())).toUpperCase();
+            String cardNumberTail = cardId.replace("-", "").toUpperCase();
+            cardNumberTail = cardNumberTail.substring(Math.max(0, cardNumberTail.length() - 4));
+            String displayedCardNumber = "••••  ••••  ••••  " + cardNumberTail;
+            String holderName = customer.getName().toUpperCase(Locale.ROOT);
+            String memberSince = bankCard.getIssueDate().format(
+                    DateTimeFormatter.ofPattern("MM/yy")
+            );
+
+            // The front and back are shown together so the customer can see both sides.
+            VBox cardView = new VBox(9);
+            cardView.setMaxWidth(760);
+
+            Label cardTitle = new Label("COREBANK DEBIT CARD");
+            cardTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+            cardTitle.setTextFill(Color.web("#475569"));
+
+            HBox cardFaces = new HBox(16);
+            cardFaces.setAlignment(Pos.CENTER_LEFT);
+
+            // FRONT SIDE
+            VBox frontFace = new VBox(13);
+            frontFace.setPadding(new Insets(18));
+            frontFace.setPrefSize(350, 215);
+            frontFace.setMinSize(350, 215);
+            frontFace.setMaxSize(350, 215);
+            frontFace.setStyle(
+                    "-fx-background-color: linear-gradient(to bottom right, #0b1224, #173b72 58%, #2563a6);" +
+                    "-fx-background-radius: 18;" +
+                    "-fx-border-color: #6ea8df;" +
+                    "-fx-border-width: 1;" +
+                    "-fx-border-radius: 18;"
+            );
+            frontFace.setEffect(new DropShadow(14, Color.rgb(15, 23, 42, 0.24)));
+
+            HBox frontTop = new HBox();
+            frontTop.setAlignment(Pos.CENTER_LEFT);
+            VBox brand = new VBox(1);
+            Label brandName = new Label("COREBANK");
+            brandName.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 19));
+            brandName.setTextFill(Color.WHITE);
+            Label brandSub = new Label("PREMIUM BANKING");
+            brandSub.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
+            brandSub.setTextFill(Color.web("#bfdbfe"));
+            brand.getChildren().addAll(brandName, brandSub);
+
+            Region topSpacer = new Region();
+            HBox.setHgrow(topSpacer, Priority.ALWAYS);
+            Label cardType = new Label("DEBIT");
+            cardType.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10));
+            cardType.setTextFill(Color.web("#dbeafe"));
+            cardType.setPadding(new Insets(5, 9, 5, 9));
+            cardType.setStyle(
+                    "-fx-border-color: #93c5fd;" +
+                    "-fx-border-radius: 12;" +
+                    "-fx-background-radius: 12;" +
+                    "-fx-background-color: #ffffff18;"
+            );
+            frontTop.getChildren().addAll(brand, topSpacer, cardType);
+
+            HBox chipRow = new HBox(10);
+            chipRow.setAlignment(Pos.CENTER_LEFT);
+            Label chip = new Label("▦");
+            chip.setFont(Font.font("Segoe UI", FontWeight.BOLD, 25));
+            chip.setTextFill(Color.web("#3f3f46"));
+            chip.setAlignment(Pos.CENTER);
+            chip.setPrefSize(42, 31);
+            chip.setStyle(
+                    "-fx-background-color: linear-gradient(to bottom right, #fef3c7, #c4a96a);" +
+                    "-fx-background-radius: 6;" +
+                    "-fx-border-color: #f8e7b0;" +
+                    "-fx-border-radius: 6;"
+            );
+            Label contactless = new Label(")))");
+            contactless.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
+            contactless.setTextFill(Color.web("#dbeafe"));
+            chipRow.getChildren().addAll(chip, contactless);
+
+            Label cardNumber = new Label(displayedCardNumber);
+            cardNumber.setFont(Font.font("Consolas", FontWeight.BOLD, 18));
+            cardNumber.setTextFill(Color.WHITE);
+
+            HBox cardBottom = new HBox();
+            cardBottom.setAlignment(Pos.BOTTOM_CENTER);
+            VBox holderBox = new VBox(3);
+            Label holderCaption = new Label("CARDHOLDER");
+            holderCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
+            holderCaption.setTextFill(Color.web("#bfdbfe"));
+            Label holder = new Label(holderName);
+            holder.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
+            holder.setTextFill(Color.WHITE);
+            holder.setMaxWidth(215);
+            holderBox.getChildren().addAll(holderCaption, holder);
+
+            Region bottomSpacer = new Region();
+            HBox.setHgrow(bottomSpacer, Priority.ALWAYS);
+            VBox sinceBox = new VBox(3);
+            sinceBox.setAlignment(Pos.CENTER_RIGHT);
+            Label sinceCaption = new Label("MEMBER SINCE");
+            sinceCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
+            sinceCaption.setTextFill(Color.web("#bfdbfe"));
+            Label sinceDate = new Label(memberSince);
+            sinceDate.setFont(Font.font("Consolas", FontWeight.BOLD, 11));
+            sinceDate.setTextFill(Color.WHITE);
+            sinceBox.getChildren().addAll(sinceCaption, sinceDate);
+            cardBottom.getChildren().addAll(holderBox, bottomSpacer, sinceBox);
+
+            frontFace.getChildren().addAll(frontTop, chipRow, cardNumber, cardBottom);
+
+            // BACK SIDE
+            VBox backFace = new VBox(12);
+            backFace.setPadding(new Insets(18, 0, 14, 0));
+            backFace.setPrefSize(350, 215);
+            backFace.setMinSize(350, 215);
+            backFace.setMaxSize(350, 215);
+            backFace.setStyle(
+                    "-fx-background-color: linear-gradient(to bottom right, #1e293b, #334155);" +
+                    "-fx-background-radius: 18;" +
+                    "-fx-border-color: #64748b;" +
+                    "-fx-border-width: 1;" +
+                    "-fx-border-radius: 18;"
+            );
+            backFace.setEffect(new DropShadow(14, Color.rgb(15, 23, 42, 0.24)));
+
+            Region magneticStrip = new Region();
+            magneticStrip.setPrefHeight(42);
+            magneticStrip.setMinHeight(42);
+            magneticStrip.setMaxWidth(Double.MAX_VALUE);
+            magneticStrip.setStyle("-fx-background-color: #080d18;");
+
+            HBox signatureRow = new HBox(8);
+            signatureRow.setAlignment(Pos.CENTER_LEFT);
+            signatureRow.setPadding(new Insets(0, 16, 0, 16));
+            VBox signatureBox = new VBox(3);
+            HBox.setHgrow(signatureBox, Priority.ALWAYS);
+            Label signatureCaption = new Label("AUTHORIZED SIGNATURE");
+            signatureCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
+            signatureCaption.setTextFill(Color.web("#cbd5e1"));
+            Label signaturePanel = new Label(holderName);
+            signaturePanel.setMaxWidth(Double.MAX_VALUE);
+            signaturePanel.setPadding(new Insets(7, 9, 7, 9));
+            signaturePanel.setStyle(
+                    "-fx-background-color: #e2e8f0;" +
+                    "-fx-text-fill: #334155;" +
+                    "-fx-font-family: 'Segoe UI';" +
+                    "-fx-font-size: 9px;" +
+                    "-fx-background-radius: 3;"
+            );
+            signatureBox.getChildren().addAll(signatureCaption, signaturePanel);
+
+            VBox securityBox = new VBox(3);
+            securityBox.setAlignment(Pos.CENTER);
+            Label securityCaption = new Label("REF");
+            securityCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
+            securityCaption.setTextFill(Color.web("#cbd5e1"));
+            Label securityValue = new Label(cardReferenceValue);
+            securityValue.setFont(Font.font("Consolas", FontWeight.BOLD, 10));
+            securityValue.setTextFill(Color.WHITE);
+            securityBox.getChildren().addAll(securityCaption, securityValue);
+            signatureRow.getChildren().addAll(signatureBox, securityBox);
+
+            Label backInfo = new Label(
+                    "For assistance, contact COREBANK customer services.\n" +
+                    "This is a simulated card for the BankingSystem project."
+            );
+            backInfo.setWrapText(true);
+            backInfo.setPadding(new Insets(0, 16, 0, 16));
+            backInfo.setFont(Font.font("Segoe UI", 9));
+            backInfo.setTextFill(Color.web("#cbd5e1"));
+
+            Label backBrand = new Label("COREBANK  •  " + (bankCard.isActive() ? "ACTIVE" : "INACTIVE"));
+            backBrand.setPadding(new Insets(0, 16, 0, 16));
+            backBrand.setFont(Font.font("Segoe UI", FontWeight.BOLD, 9));
+            backBrand.setTextFill(Color.web("#93c5fd"));
+
+            backFace.getChildren().addAll(magneticStrip, signatureRow, backInfo, backBrand);
+            cardFaces.getChildren().addAll(frontFace, backFace);
+
+            Label linkedAccount = new Label(
+                    "Linked account: " + bankCard.getAccountNumber() +
+                    "    |    Card reference: " + cardReferenceValue
+            );
+            linkedAccount.setFont(Font.font("Segoe UI", 10));
+            linkedAccount.setTextFill(Color.web("#64748b"));
+
+            cardView.getChildren().addAll(cardTitle, cardFaces, linkedAccount);
+            issuedCardsContainer.getChildren().add(cardView);
+        }
+    }
+
+    // CUSTOMER'S CARD REQUESTS
+    List<CardRequest> myRequests = cardService.getCustomerRequests();
+
+    if (myRequests.isEmpty()) {
+        requestsContainer.getChildren().add(
+                new Label("You have no card requests.")
+        );
+    } else {
+        for (CardRequest request : myRequests) {
+
+            String statusText;
+
+            switch (request.getStatus()) {
+                case PENDING:
+                    statusText = "PENDING";
+                    break;
+                case APPROVED:
+                    statusText = "APPROVED";
+                    break;
+                case REJECTED:
+                    statusText = "REJECTED";
+                    break;
+                default:
+                    statusText = "UNKNOWN";
+            }
+
+            Label requestInfo = new Label(
+                    "Account: " + request.getAccountNumber() +
+                    " | Status: " + statusText +
+                    " | Date: " +
+                    request.getRequestDate().format(
+                            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+                    )
+            );
+
+            requestInfo.setWrapText(true);
+            requestInfo.setPadding(new Insets(10));
+            requestInfo.setStyle(
+                    "-fx-background-color: #f1f5f9;" +
+                    "-fx-background-radius: 7;"
+            );
+
+            requestsContainer.getChildren().add(requestInfo);
+        }
+    }
+};
+
+btnRequestCard.setOnAction(e -> {
+
+    String selectedAccount = cmbCardAccount.getValue();
+
+    if (selectedAccount == null) {
+        showAlert(
+                Alert.AlertType.WARNING,
+                "Account Required",
+                "Please select an account first."
+        );
+        return;
+    }
+
+    String accountNumber = selectedAccount.split(" ")[0];
+
+    CardRequest request = cardService.submitRequest(accountNumber);
+
+    if (request == null) {
+        showAlert(
+                Alert.AlertType.WARNING,
+                "Request Not Created",
+                "You may already have a pending request or an active card for this account."
+        );
+        return;
+    }
+
+    DataManager.saveAll(bankService, cardService);
+
+    log("Card request submitted: " + request.getRequestId());
+
+    refreshCardsPage.run();
+
+    showAlert(
+            Alert.AlertType.INFORMATION,
+            "Request Submitted",
+            "Your bank card request has been submitted successfully."
+    );
+});
+
+cardRequestPanel.getChildren().addAll(
+        createFieldLabel("Select Account:"),
+        cmbCardAccount,
+        btnRequestCard
+);
+
+VBox issuedCardsPanel = createWhiteCard("My Bank Cards");
+issuedCardsPanel.getChildren().add(issuedCardsContainer);
+
+VBox requestsPanel = createWhiteCard("My Card Requests");
+requestsPanel.getChildren().add(requestsContainer);
+
+pageCards.getChildren().addAll(
+        cardRequestPanel,
+        issuedCardsPanel,
+        requestsPanel
+);
+
+refreshCardsPage.run();
+
 
         navAccounts.setOnAction(e -> { refreshDashboardData.run(); contentArea.getChildren().setAll(pageAccounts); });
         navOperations.setOnAction(e -> { refreshDashboardData.run(); contentArea.getChildren().setAll(pageOperations); });
         navHistory.setOnAction(e -> { refreshDashboardData.run(); renderLinkedListVisual.run(); contentArea.getChildren().setAll(pageHistory); });
         navSupport.setOnAction(e -> contentArea.getChildren().setAll(pageSupport));
+        navCards.setOnAction(e -> {refreshCardsPage.run();contentArea.getChildren().setAll(pageCards);});
         navMarket.setOnAction(e -> contentArea.getChildren().setAll(pageMarket));
 
         Region spacer = new Region();
@@ -514,7 +892,7 @@ public class BankApp extends Application {
         btnLogout.setMaxWidth(Double.MAX_VALUE);
         btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
 
-        sidebar.getChildren().addAll(userBadge, new Separator(), navAccounts, navOperations, navHistory, navSupport, navMarket, spacer, btnLogout);
+        sidebar.getChildren().addAll(userBadge, new Separator(),navAccounts, navOperations, navHistory,navSupport, navCards, navMarket,spacer, btnLogout);
 
         root.setLeft(sidebar);
         root.setCenter(contentArea);
@@ -965,6 +1343,122 @@ public class BankApp extends Application {
         tablesCard.getChildren().add(recordTabs);
         pageTables.getChildren().add(tablesCard);
 
+        // CARD REQUEST MANAGEMENT
+        VBox pageCardRequests = new VBox(15);
+        VBox cardRequestsCard = createWhiteCard("Bank Card Applications");
+
+        TableView<CardRequest> cardRequestTable = new TableView<>();
+        cardRequestTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        cardRequestTable.setPrefHeight(420);
+        cardRequestTable.setPlaceholder(new Label("There are no pending card applications."));
+
+        TableColumn<CardRequest, String> requestCustomerColumn = new TableColumn<>("Customer");
+        requestCustomerColumn.setCellValueFactory(data -> {
+            Customer requestCustomer = CreateCustomer.getCustomers()
+                    .get(data.getValue().getCustomerId());
+            String customerName = requestCustomer == null
+                    ? "Unknown customer"
+                    : requestCustomer.getName();
+            return new SimpleStringProperty(
+                    customerName + " (ID: " + data.getValue().getCustomerId() + ")");
+        });
+
+        TableColumn<CardRequest, String> requestAccountColumn = new TableColumn<>("Account Number");
+        requestAccountColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getAccountNumber()));
+
+        TableColumn<CardRequest, String> requestDateColumn = new TableColumn<>("Request Date");
+        requestDateColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getRequestDate() == null
+                        ? "-"
+                        : data.getValue().getRequestDate().format(
+                                DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))));
+
+        TableColumn<CardRequest, String> requestStatusColumn = new TableColumn<>("Status");
+        requestStatusColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getStatus().toString()));
+
+        cardRequestTable.getColumns().addAll(
+                requestCustomerColumn,
+                requestAccountColumn,
+                requestDateColumn,
+                requestStatusColumn
+        );
+
+        Label cardRequestCount = new Label();
+        cardRequestCount.setTextFill(Color.web("#64748b"));
+
+        Runnable refreshCardRequests = () -> {
+            List<CardRequest> pendingCardRequests = cardService.getPendingRequests();
+            pendingCardRequests.sort(Comparator.comparing(
+                    CardRequest::getRequestDate,
+                    Comparator.nullsLast(Comparator.naturalOrder())
+            ));
+            cardRequestTable.getItems().setAll(pendingCardRequests);
+            cardRequestCount.setText(
+                    "Pending applications: " + pendingCardRequests.size());
+        };
+
+        Button btnApproveCard = createPrimaryButton("Approve Selected", "#16a34a");
+        Button btnRejectCard = createPrimaryButton("Reject Selected", "#dc2626");
+        Button btnRefreshCardRequests = createPrimaryButton("Refresh", "#475569");
+
+        btnApproveCard.setOnAction(e -> {
+            CardRequest selectedRequest = cardRequestTable.getSelectionModel().getSelectedItem();
+            if (selectedRequest == null) {
+                showAlert(Alert.AlertType.WARNING, "No Application Selected",
+                        "Select a card application first.");
+                return;
+            }
+
+            if (cardService.approveRequest(selectedRequest.getRequestId())) {
+                DataManager.saveAll(bankService, cardService);
+                refreshCardRequests.run();
+                showAlert(Alert.AlertType.INFORMATION, "Application Approved",
+                        "The bank card has been issued successfully.");
+            } else {
+                refreshCardRequests.run();
+                showAlert(Alert.AlertType.ERROR, "Approval Failed",
+                        "The application could not be approved. The account may no longer be valid or may already have an active card.");
+            }
+        });
+
+        btnRejectCard.setOnAction(e -> {
+            CardRequest selectedRequest = cardRequestTable.getSelectionModel().getSelectedItem();
+            if (selectedRequest == null) {
+                showAlert(Alert.AlertType.WARNING, "No Application Selected",
+                        "Select a card application first.");
+                return;
+            }
+
+            if (!confirmAction("Reject Card Application",
+                    "Are you sure you want to reject this card application?")) {
+                return;
+            }
+
+            if (cardService.rejectRequest(selectedRequest.getRequestId())) {
+                DataManager.saveAll(bankService, cardService);
+                refreshCardRequests.run();
+                showAlert(Alert.AlertType.INFORMATION, "Application Rejected",
+                        "The card application has been rejected.");
+            } else {
+                refreshCardRequests.run();
+                showAlert(Alert.AlertType.ERROR, "Rejection Failed",
+                        "The application could not be rejected. It may no longer be pending.");
+            }
+        });
+
+        btnRefreshCardRequests.setOnAction(e -> refreshCardRequests.run());
+
+        HBox cardRequestActions = new HBox(10,
+                btnApproveCard, btnRejectCard, btnRefreshCardRequests);
+        cardRequestActions.setAlignment(Pos.CENTER_LEFT);
+
+        cardRequestsCard.getChildren().addAll(
+                cardRequestCount, cardRequestTable, cardRequestActions);
+        pageCardRequests.getChildren().add(cardRequestsCard);
+        refreshCardRequests.run();
+
         adminContent.getChildren().add(pageQueue);
 
         VBox adminSidebar = new VBox(8);
@@ -978,12 +1472,17 @@ public class BankApp extends Application {
         adminBadge.setPadding(new Insets(0, 0, 15, 8));
 
         Button navQueue = createSidebarButton("🚨  Priority Queue");
+        Button navCardRequests = createSidebarButton("💳  Card Applications");
         Button navManage = createSidebarButton("⚙️  Account Controls");
         Button navRecords = createSidebarButton("📊  System Records");
         Button navMarket = createSidebarButton("📈  Market Rates");
         VBox pageMarket = createMarketPage();
 
         navQueue.setOnAction(e -> { refreshQueueVisual.run(); adminContent.getChildren().setAll(pageQueue); });
+        navCardRequests.setOnAction(e -> {
+            refreshCardRequests.run();
+            adminContent.getChildren().setAll(pageCardRequests);
+        });
         navManage.setOnAction(e -> { refreshAdminData.run(); adminContent.getChildren().setAll(pageManage); });
         navRecords.setOnAction(e -> { refreshAdminData.run(); adminContent.getChildren().setAll(pageTables); });
         navMarket.setOnAction(e -> adminContent.getChildren().setAll(pageMarket));
@@ -995,7 +1494,11 @@ public class BankApp extends Application {
         btnLogout.setMaxWidth(Double.MAX_VALUE);
         btnLogout.setOnAction(e -> { authService.logout(); showAuthScreen(); });
 
-        adminSidebar.getChildren().addAll(adminBadge, new Separator(), navQueue, navManage, navRecords, navMarket, spacer, btnLogout);
+        adminSidebar.getChildren().addAll(
+                adminBadge, new Separator(),
+                navQueue, navCardRequests, navManage, navRecords, navMarket,
+                spacer, btnLogout
+        );
 
         root.setLeft(adminSidebar);
         root.setCenter(adminContent);
@@ -1318,7 +1821,8 @@ public class BankApp extends Application {
     private List<Account> getCustomerAccounts(Customer customer) {
         List<Account> accounts = new ArrayList<>();
         for (Account account : CreateAccount.getAccounts().values()) {
-            if (account.getCustomer().getId() == customer.getId()) {
+            if (account.getCustomer() != null
+                    && account.getCustomer().getId() == customer.getId()) {
                 accounts.add(account);
             }
         }
