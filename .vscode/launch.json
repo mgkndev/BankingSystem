@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Main",
+            "request": "launch",
+            "mainClass": "Main",
+            "projectName": "BankingSystem_cef96205"
+        },
+        {
+            "type": "java",
+            "name": "BankApp",
+            "request": "launch",
+            "mainClass": "BankApp",
+            "projectName": "BankingSystem_cef96205",
+            "vmArgs": "--module-path \"C:/javafx-sdk-27.0.1.1/lib\" --add-modules javafx.controls,javafx.fxml"
+        }
+    ]
+}
