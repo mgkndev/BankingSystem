@@ -3,6 +3,13 @@
     "configurations": [
         {
             "type": "java",
+            "name": "BankApp",
+            "request": "launch",
+            "mainClass": "BankApp",
+            "projectName": "com.bank-banking-system"
+        },
+        {
+            "type": "java",
             "name": "Main",
             "request": "launch",
             "mainClass": "Main",

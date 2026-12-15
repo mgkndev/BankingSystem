@@ -46,6 +46,7 @@ import service.CreateAccount;
 import service.CreateCustomer;
 import service.DataManager;
 import service.MarketDataService;
+import service.SearchService;
 import structure.Node;
 import structure.TransactionHistory;
 
@@ -56,6 +57,7 @@ public class BankApp extends Application {
     private final CreateAccount accountCreator = new CreateAccount();
     private final BankService bankService = new BankService();
     private final AdminService adminService = new AdminService();
+    private final SearchService searchService = new SearchService();
 
     private Stage primaryStage;
     private TextArea consoleOutput;
@@ -199,12 +201,13 @@ public class BankApp extends Application {
         contentArea.setPadding(new Insets(25));
 
         HBox accountCardsContainer = new HBox(15);
-        ComboBox<String> cmbOpAccount = createStyledComboBox(320);
-        ComboBox<String> cmbHistAccount = createStyledComboBox(320);
-        ComboBox<String> cmbRecipientAccount = createStyledComboBox(320);
+        ComboBox<String> cmbOpAccount = createStyledComboBox(280);
+        ComboBox<String> cmbHistAccount = createStyledComboBox(280);
+        ComboBox<String> cmbRecipientAccount = createStyledComboBox(280);
         cmbRecipientAccount.setPromptText("No other accounts available");
 
         Runnable refreshRecipientList = () -> {
+            String previousRecipient = cmbRecipientAccount.getValue();
             cmbRecipientAccount.getItems().clear();
             String selectedSource = cmbOpAccount.getValue();
             String sourceAccNo = selectedSource != null ? selectedSource.split(" ")[0] : "";
@@ -219,9 +222,7 @@ public class BankApp extends Application {
                     );
                 }
             }
-            if (!cmbRecipientAccount.getItems().isEmpty()) {
-                cmbRecipientAccount.getSelectionModel().selectFirst();
-            }
+            selectMatchingAccount(cmbRecipientAccount, previousRecipient);
         };
 
         Runnable refreshDashboardData = () -> {
@@ -354,11 +355,11 @@ public class BankApp extends Application {
         actionButtons.getChildren().addAll(btnDeposit, btnWithdraw, btnTransfer, btnPayBill);
 
         opGrid.add(createFieldLabel("Source Account:"), 0, 0);
-        opGrid.add(cmbOpAccount, 1, 0);
+        opGrid.add(createAccountPicker(cmbOpAccount), 1, 0);
         opGrid.add(createFieldLabel("Amount ($):"), 0, 1);
         opGrid.add(txtAmount, 1, 1);
         opGrid.add(createFieldLabel("Recipient Account:"), 0, 2);
-        opGrid.add(cmbRecipientAccount, 1, 2);
+        opGrid.add(createAccountPicker(cmbRecipientAccount), 1, 2);
         opGrid.add(createFieldLabel("Bill Type:"), 0, 3);
         opGrid.add(cmbBillType, 1, 3);
         opGrid.add(actionButtons, 1, 4);
@@ -448,7 +449,7 @@ public class BankApp extends Application {
         btnRefreshHistory.setOnAction(e -> renderLinkedListVisual.run());
         cmbHistAccount.setOnAction(e -> renderLinkedListVisual.run());
 
-        HBox histHeader = new HBox(12, createFieldLabel("Select Account:"), cmbHistAccount, btnRefreshHistory);
+        HBox histHeader = new HBox(12, createFieldLabel("Select Account:"), createAccountPicker(cmbHistAccount), btnRefreshHistory);
         histHeader.setAlignment(Pos.CENTER_LEFT);
 
         histCard.getChildren().addAll(
@@ -704,7 +705,7 @@ public class BankApp extends Application {
         StackPane adminContent = new StackPane();
         adminContent.setPadding(new Insets(20));
 
-        ComboBox<String> cmbAllAccounts = createStyledComboBox(340);
+        ComboBox<String> cmbAllAccounts = createStyledComboBox(300);
         ComboBox<String> cmbAllCustomers = createStyledComboBox(340);
 
         TableView<Account> accTable = new TableView<>();
@@ -751,6 +752,7 @@ public class BankApp extends Application {
         custTable.getColumns().addAll(colCustId, colCustName, colCustAccCount);
 
         Runnable refreshAdminData = () -> {
+            String previousAccount = cmbAllAccounts.getValue();
             cmbAllAccounts.getItems().clear();
             accTable.getItems().clear();
             List<Account> allAccounts = new ArrayList<>(CreateAccount.getAccounts().values());
@@ -761,9 +763,7 @@ public class BankApp extends Application {
                         acc.getAccountNumber() + " | " + acc.getAccountType() + " | " + acc.getCustomer().getName() + " ($" + String.format("%.2f", acc.getBalance()) + ")"
                 );
             }
-            if (!cmbAllAccounts.getItems().isEmpty()) {
-                cmbAllAccounts.getSelectionModel().selectFirst();
-            }
+            selectMatchingAccount(cmbAllAccounts, previousAccount);
 
             cmbAllCustomers.getItems().clear();
             custTable.getItems().clear();
@@ -944,7 +944,7 @@ public class BankApp extends Application {
         });
 
         grid.add(createFieldLabel("Select Account:"), 0, 0);
-        grid.add(cmbAllAccounts, 1, 0);
+        grid.add(createAccountPicker(cmbAllAccounts), 1, 0);
         grid.add(createFieldLabel("Amount / Limit:"), 0, 1);
         grid.add(txtAmountOrLimit, 1, 1);
         grid.add(accBtns, 1, 2);
@@ -1016,6 +1016,94 @@ public class BankApp extends Application {
             }
         }
         cmb.getSelectionModel().selectFirst();
+    }
+
+    private HBox createAccountPicker(ComboBox<String> accountSelector) {
+        Button searchButton = new Button();
+        searchButton.setGraphic(createSearchIcon());
+        searchButton.setTooltip(new Tooltip("Search account"));
+        searchButton.setMinSize(36, 36);
+        searchButton.setPrefSize(36, 36);
+        searchButton.setMaxSize(36, 36);
+        searchButton.setStyle("-fx-background-color: #e2e8f0; -fx-background-radius: 6; -fx-cursor: hand;");
+        searchButton.setOnAction(event -> showAccountSearchDialog(accountSelector));
+
+        HBox picker = new HBox(6, accountSelector, searchButton);
+        picker.setAlignment(Pos.CENTER_LEFT);
+        return picker;
+    }
+
+    private StackPane createSearchIcon() {
+        javafx.scene.shape.Circle lens = new javafx.scene.shape.Circle(5);
+        lens.setFill(Color.TRANSPARENT);
+        lens.setStroke(Color.web("#334155"));
+        lens.setStrokeWidth(1.8);
+
+        javafx.scene.shape.Line handle = new javafx.scene.shape.Line(4, 4, 9, 9);
+        handle.setStroke(Color.web("#334155"));
+        handle.setStrokeWidth(1.8);
+
+        StackPane icon = new StackPane(lens, handle);
+        icon.setPrefSize(18, 18);
+        return icon;
+    }
+
+    private void showAccountSearchDialog(ComboBox<String> accountSelector) {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle("Find Account");
+        dialog.setHeaderText("Type an account number, type, or owner name");
+        dialog.initOwner(primaryStage);
+
+        ButtonType selectButtonType = new ButtonType("Select", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(selectButtonType, ButtonType.CANCEL);
+
+        TextField searchField = createStyledTextField("Start typing to see matching accounts");
+        ListView<String> suggestions = new ListView<>();
+        suggestions.setPlaceholder(new Label("Type to search available accounts."));
+        suggestions.setPrefHeight(280);
+
+        List<String> availableAccounts = new ArrayList<>(accountSelector.getItems());
+        searchField.textProperty().addListener((observable, oldValue, newValue) -> {
+            String query = newValue.trim().toLowerCase(Locale.ROOT);
+            if (query.isEmpty()) {
+                suggestions.getItems().clear();
+                return;
+            }
+            suggestions.setItems(FXCollections.observableArrayList(
+                    availableAccounts.stream()
+                            .filter(item -> item.toLowerCase(Locale.ROOT).contains(query))
+                            .toList()
+            ));
+        });
+
+        VBox content = new VBox(10, searchField, suggestions);
+        content.setPrefWidth(420);
+        dialog.getDialogPane().setContent(content);
+
+        Button selectButton = (Button) dialog.getDialogPane().lookupButton(selectButtonType);
+        selectButton.setDisable(true);
+        suggestions.getSelectionModel().selectedItemProperty().addListener(
+                (observable, oldValue, newValue) -> selectButton.setDisable(newValue == null)
+        );
+        suggestions.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2 && suggestions.getSelectionModel().getSelectedItem() != null) {
+                selectButton.fire();
+            }
+        });
+
+        dialog.setResultConverter(buttonType -> buttonType == selectButtonType
+                ? suggestions.getSelectionModel().getSelectedItem()
+                : null);
+
+        dialog.showAndWait().ifPresent(selected -> {
+            String accountNumber = selected.split(" ")[0];
+            Account account = searchService.findAccount(accountNumber);
+            if (account == null) {
+                showAlert(Alert.AlertType.WARNING, "Account Not Found", "The selected account is no longer available.");
+                return;
+            }
+            selectMatchingAccount(accountSelector, account.getAccountNumber() + " ");
+        });
     }
 
     private VBox createLinkedListNodeCard(Transaction tx, boolean isHead) {
