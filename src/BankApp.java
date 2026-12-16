@@ -88,6 +88,8 @@ public class BankApp extends Application {
     private Stage primaryStage;
     private TextArea consoleOutput;
     private Timeline marketRefreshTimer;
+    private String displayCurrency = "TRY";
+    private BigDecimal usdTryRate;
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
     @Override
@@ -98,6 +100,7 @@ public class BankApp extends Application {
         primaryStage.setOnCloseRequest(e -> { stopMarketRefreshTimer(); DataManager.saveAll(bankService, cardService); });
         showAuthScreen();
         primaryStage.show();
+        loadUsdTryRateInBackground();
     }
 
     private void showAuthScreen() {
@@ -268,7 +271,7 @@ public class BankApp extends Application {
             } else {
                 for (Account acc : myAccounts) {
                     accountCardsContainer.getChildren().add(createAccountSummaryCard(acc));
-                    String itemLabel = acc.getAccountNumber() + " | " + acc.getAccountType() + " ($" + String.format("%.2f", acc.getBalance()) + ")";
+                    String itemLabel = acc.getAccountNumber() + " | " + acc.getAccountType() + " (" + formatMoney(acc.getBalance()) + ")";
                     cmbOpAccount.getItems().add(itemLabel);
                     cmbHistAccount.getItems().add(itemLabel);
                 }
@@ -415,10 +418,10 @@ public class BankApp extends Application {
         colType.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getType().toString()));
 
         TableColumn<Transaction, String> colAmount = new TableColumn<>("Amount");
-        colAmount.setCellValueFactory(data -> new SimpleStringProperty(String.format("$%.2f", data.getValue().getAmount())));
+        colAmount.setCellValueFactory(data -> new SimpleStringProperty(formatMoney(data.getValue().getAmount())));
 
         TableColumn<Transaction, String> colBalance = new TableColumn<>("Balance After");
-        colBalance.setCellValueFactory(data -> new SimpleStringProperty(String.format("$%.2f", data.getValue().getBalanceAfter())));
+        colBalance.setCellValueFactory(data -> new SimpleStringProperty(formatMoney(data.getValue().getBalanceAfter())));
 
         TableColumn<Transaction, String> colTime = new TableColumn<>("Date & Time");
         colTime.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getTime().format(timeFormatter)));
@@ -902,7 +905,7 @@ refreshCardsPage.run();
 
         sidebar.getChildren().addAll(sideBrand, userBadge, new Separator(), navAccounts, navOperations, navHistory, navSupport, navCards, navMarket, spacer, btnLogout);
 
-        root.setTop(createTopBar("CUSTOMER DASHBOARD", "Your personal banking overview", customer.getName()));
+        root.setTop(createTopBar("CUSTOMER DASHBOARD", "Your personal banking overview", customer.getName(), () -> { refreshDashboardData.run(); renderLinkedListVisual.run(); }));
         root.setLeft(sidebar);
         root.setCenter(contentArea);
         root.setBottom(createConsolePane());
@@ -1111,13 +1114,13 @@ refreshCardsPage.run();
         colAccOwner.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getCustomer().getName() + " (ID: " + d.getValue().getCustomer().getId() + ")"));
 
         TableColumn<Account, String> colAccBal = new TableColumn<>("Balance");
-        colAccBal.setCellValueFactory(d -> new SimpleStringProperty(String.format("$%.2f", d.getValue().getBalance())));
+        colAccBal.setCellValueFactory(d -> new SimpleStringProperty(formatMoney(d.getValue().getBalance())));
 
         TableColumn<Account, String> colAccExtra = new TableColumn<>("Limit / Rate");
         colAccExtra.setCellValueFactory(d -> {
             Account a = d.getValue();
             if (a instanceof CheckingAccount) {
-                return new SimpleStringProperty("Overdraft: $" + ((CheckingAccount) a).getOverdraftLimit());
+                return new SimpleStringProperty("Overdraft: " + formatMoney(((CheckingAccount) a).getOverdraftLimit()));
             } else if (a instanceof SavingsAccount) {
                 return new SimpleStringProperty("Interest: " + ((SavingsAccount) a).getInterestRate() + "%");
             }
@@ -1150,7 +1153,7 @@ refreshCardsPage.run();
             for (Account acc : allAccounts) {
                 accTable.getItems().add(acc);
                 cmbAllAccounts.getItems().add(
-                        acc.getAccountNumber() + " | " + acc.getAccountType() + " | " + acc.getCustomer().getName() + " ($" + String.format("%.2f", acc.getBalance()) + ")"
+                        acc.getAccountNumber() + " | " + acc.getAccountType() + " | " + acc.getCustomer().getName() + " (" + formatMoney(acc.getBalance()) + ")"
                 );
             }
             selectMatchingAccount(cmbAllAccounts, previousAccount);
@@ -1520,7 +1523,7 @@ refreshCardsPage.run();
                 spacer, btnLogout
         );
 
-        root.setTop(createTopBar("ADMIN CONTROL CENTER", "Manage customers, accounts and banking services", "SYSTEM ADMIN"));
+        root.setTop(createTopBar("ADMIN CONTROL CENTER", "Manage customers, accounts and banking services", "SYSTEM ADMIN", refreshAdminData));
         root.setLeft(adminSidebar);
         root.setCenter(adminContent);
         root.setBottom(createConsolePane());
@@ -1528,8 +1531,8 @@ refreshCardsPage.run();
         primaryStage.setScene(new Scene(root, 1360, 860));
     }
 
-    private HBox createTopBar(String titleText, String subtitleText, String userText) {
-        HBox bar = new HBox(18);
+    private HBox createTopBar(String titleText, String subtitleText, String userText, Runnable refreshDisplayedValues) {
+        HBox bar = new HBox(14);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(18, 34, 18, 34));
         bar.setStyle("-fx-background-color: #ffffff; -fx-border-color: #e6ebf2; -fx-border-width: 0 0 1 0;");
@@ -1546,6 +1549,30 @@ refreshCardsPage.run();
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        Label currencyLabel = new Label("DISPLAY CURRENCY");
+        currencyLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 9));
+        currencyLabel.setTextFill(Color.web("#64748b"));
+
+        ComboBox<String> currencyPicker = new ComboBox<>();
+        currencyPicker.getItems().addAll("TRY", "USD");
+        currencyPicker.setValue(displayCurrency);
+        currencyPicker.setPrefWidth(92);
+        currencyPicker.setTooltip(new Tooltip("Changes display only. Account operations remain in TRY."));
+        currencyPicker.setOnAction(event -> {
+            String selected = currencyPicker.getValue();
+            if ("USD".equals(selected) && usdTryRate == null) {
+                currencyPicker.setValue("TRY");
+                showAlert(Alert.AlertType.INFORMATION, "Exchange Rate Not Ready",
+                        "The USD exchange rate is not available yet. Please try again in a moment.");
+                return;
+            }
+            displayCurrency = selected;
+            refreshDisplayedValues.run();
+        });
+
+        VBox currencyBox = new VBox(4, currencyLabel, currencyPicker);
+        currencyBox.setAlignment(Pos.CENTER_LEFT);
+
         Label secure = new Label("●  SECURE SESSION");
         secure.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10));
         secure.setTextFill(Color.web("#0f9f79"));
@@ -1558,8 +1585,56 @@ refreshCardsPage.run();
         brand.setPadding(new Insets(10, 15, 10, 15));
         brand.setStyle("-fx-background-color: #f0f4fa; -fx-background-radius: 18; -fx-border-color: #e2e9f3; -fx-border-radius: 18;");
 
-        bar.getChildren().addAll(titles, spacer, secure, brand);
+        bar.getChildren().addAll(titles, spacer, currencyBox, secure, brand);
         return bar;
+    }
+
+    private String formatMoney(double amountInTry) {
+        if ("USD".equals(displayCurrency)) {
+            if (usdTryRate == null || usdTryRate.compareTo(BigDecimal.ZERO) <= 0) {
+                return "USD rate unavailable";
+            }
+            double usdAmount = BigDecimal.valueOf(amountInTry)
+                    .divide(usdTryRate, 2, java.math.RoundingMode.HALF_UP)
+                    .doubleValue();
+            return String.format(Locale.US, "$%,.2f", usdAmount);
+        }
+        return String.format(Locale.US, "₺%,.2f", amountInTry);
+    }
+
+    private void loadUsdTryRateInBackground() {
+        Task<BigDecimal> task = new Task<>() {
+            @Override
+            protected BigDecimal call() throws Exception {
+                List<MarketQuote> quotes = new MarketDataService().fetchMarketQuotes();
+                List<BigDecimal> usdRates = new ArrayList<>();
+                for (MarketQuote quote : quotes) {
+                    if ("USD".equalsIgnoreCase(quote.getAssetCode())) {
+                        // Mid-market estimate based on the bank's buy/sell spread.
+                        BigDecimal mid = quote.getBuyPrice().add(quote.getSellPrice())
+                                .divide(BigDecimal.valueOf(2), 6, java.math.RoundingMode.HALF_UP);
+                        if (mid.compareTo(BigDecimal.ZERO) > 0) {
+                            usdRates.add(mid);
+                        }
+                    }
+                }
+                if (usdRates.isEmpty()) {
+                    throw new IllegalStateException("No USD exchange-rate quote was returned.");
+                }
+                BigDecimal total = usdRates.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+                return total.divide(BigDecimal.valueOf(usdRates.size()), 6, java.math.RoundingMode.HALF_UP);
+            }
+        };
+        task.setOnSucceeded(event -> {
+            usdTryRate = task.getValue();
+            System.out.println("USD display rate loaded: " + usdTryRate + " TRY");
+        });
+        task.setOnFailed(event -> {
+            System.err.println("Could not load USD display rate: " + task.getException().getMessage());
+        });
+        Thread thread = new Thread(task, "usd-rate-loader");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     private void selectMatchingAccount(ComboBox<String> cmb, String previousSelection) {
@@ -1685,11 +1760,11 @@ refreshCardsPage.run();
         lblType.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
         lblType.setTextFill(Color.web("#0f172a"));
 
-        Label lblAmt = new Label((isPositive ? "+" : "-") + String.format("$%.2f", tx.getAmount()));
+        Label lblAmt = new Label((isPositive ? "+" : "-") + formatMoney(tx.getAmount()));
         lblAmt.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 13));
         lblAmt.setTextFill(Color.web(borderColor));
 
-        Label lblBal = new Label("Balance: $" + String.format("%.2f", tx.getBalanceAfter()));
+        Label lblBal = new Label("Balance: " + formatMoney(tx.getBalanceAfter()));
         lblBal.setFont(Font.font("Segoe UI", 10));
         lblBal.setTextFill(Color.web("#64748b"));
 
@@ -1756,7 +1831,7 @@ refreshCardsPage.run();
         Label balanceCaption = new Label("AVAILABLE BALANCE");
         balanceCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 9));
         balanceCaption.setTextFill(Color.web("#b8cbe2"));
-        Label lblBalance = new Label(String.format(Locale.US, "$%,.2f", acc.getBalance()));
+        Label lblBalance = new Label(formatMoney(acc.getBalance()));
         lblBalance.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 25));
         lblBalance.setTextFill(Color.WHITE);
 
@@ -1768,7 +1843,7 @@ refreshCardsPage.run();
         extra.setFont(Font.font("Segoe UI", 10));
         extra.setTextFill(Color.web("#d2e0ef"));
         if (isChecking) {
-            extra.setText("Overdraft limit  •  $" + String.format(Locale.US, "%.2f", ((CheckingAccount) acc).getOverdraftLimit()));
+            extra.setText("Overdraft limit  •  " + formatMoney(((CheckingAccount) acc).getOverdraftLimit()));
         } else if (acc instanceof SavingsAccount) {
             extra.setText("Annual interest  •  " + ((SavingsAccount) acc).getInterestRate() + "%");
         }
