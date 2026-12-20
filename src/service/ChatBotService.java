@@ -60,6 +60,14 @@ public class ChatBotService {
             );
         }
 
+        if (containsAny(text, "feedback", "suggestion", "address", "update", "email", "phone", "thanks", "öneri", "adres", "güncelle")) {
+            bankService.addServiceRequest(customer, "[CHATBOT - LOW] " + message.trim(), Urgency.LOW);
+            return new BotResponse(
+                    "Thank you! I have logged your note/request for our team (Priority: LOW). We will review it soon.",
+                    true, Urgency.LOW
+            );
+        }
+
         if (containsAny(text, "hello", "hi", "hey", "merhaba", "selam")) {
             return new BotResponse(
                     "Hello " + customer.getName() + "! I am the CoreBank Assistant. You can ask me about your balance, cards, credit debt, interest rates, or report an urgent issue.",
