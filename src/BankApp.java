@@ -348,10 +348,24 @@ public class BankApp extends Application {
         TextField txtAmount = createStyledTextField("Amount ($)");
         txtAmount.setPrefWidth(320);
 
-        ComboBox<String> cmbBillType = createStyledComboBox(320);
-        cmbBillType.setEditable(true);
-        cmbBillType.getItems().addAll("Electricity", "Water", "Internet", "Natural Gas", "Mobile Phone");
-        cmbBillType.setValue("Electricity");
+        ComboBox<model.Bill> cmbPendingBills = new ComboBox<>();
+        cmbPendingBills.setPrefWidth(320);
+        cmbPendingBills.setPrefHeight(43);
+
+        Runnable refreshBills = () -> {
+            cmbPendingBills.getItems().clear();
+            for (model.Bill b : customer.getBills()) {
+                if (!b.isPaid()) {
+                    cmbPendingBills.getItems().add(b);
+                }
+            }
+            if (!cmbPendingBills.getItems().isEmpty()) {
+                cmbPendingBills.getSelectionModel().selectFirst();
+            } else {
+                cmbPendingBills.setPromptText("No pending bills!");
+            }
+        };
+        refreshBills.run();
 
         HBox actionButtons = new HBox(10);
         Button btnDeposit = createPrimaryButton("Deposit", "#16a34a");
@@ -383,16 +397,29 @@ public class BankApp extends Application {
             refreshDashboardData.run();
         }));
 
-        btnPayBill.setOnAction(e -> runAccountOperation(cmbOpAccount, txtAmount, (accNo, amt) -> {
-            String bill = cmbBillType.getEditor().getText().trim();
-            if (bill.isEmpty()) {
-                log("ERROR: Please select or enter a bill type.");
+        btnPayBill.setOnAction(e -> {
+            String selectedAcc = cmbOpAccount.getValue();
+            model.Bill selectedBill = cmbPendingBills.getValue();
+
+            if (selectedAcc == null || selectedBill == null) {
+                log("ERROR: Please select an account and a pending bill.");
                 return;
             }
-            String out = captureSystemOut(() -> bankService.payBills(accNo, bill, amt));
-            log(out.isEmpty() ? "Paid " + bill + " bill (" + amt + ")." : out);
-            refreshDashboardData.run();
-        }));
+
+            String accNo = selectedAcc.split(" ")[0];
+            double billAmount = selectedBill.getAmount();
+
+            String out = captureSystemOut(() -> bankService.payBills(accNo, selectedBill.getBillType(), billAmount));
+            if (out.toLowerCase().contains("insufficient") || out.toLowerCase().contains("error")) {
+                log(out);
+            } else {
+                selectedBill.markPaid();
+                log(String.format("PAID: %s bill (₺%.2f) from %s.", selectedBill.getBillType(), billAmount, accNo));
+                DataManager.saveAll(bankService, cardService);
+                refreshBills.run();
+                refreshDashboardData.run();
+            }
+        });
 
         cmbOpAccount.setOnAction(e -> refreshRecipientList.run());
 
@@ -405,7 +432,7 @@ public class BankApp extends Application {
         opGrid.add(createFieldLabel("Recipient Account:"), 0, 2);
         opGrid.add(createAccountPicker(cmbRecipientAccount), 1, 2);
         opGrid.add(createFieldLabel("Bill Type:"), 0, 3);
-        opGrid.add(cmbBillType, 1, 3);
+        opGrid.add(cmbPendingBills, 1, 3);
         opGrid.add(actionButtons, 1, 4);
 
         opCard.getChildren().add(opGrid);

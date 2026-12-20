@@ -5,11 +5,13 @@ public class Customer {
     private int id;
     private String password;
     private java.util.Map<String, Double> holdings = new java.util.HashMap<>();
+    private java.util.List<Bill> bills = new java.util.ArrayList<>();
     
     public Customer(String name,int id,String password){
         this.name = name;
         this.id = id;
         this.password = password;
+        generateDefaultBills();
     }
    
     public int getId(){
@@ -57,5 +59,21 @@ public class Customer {
             holdings.put(assetCode, updated);
         }
         return true;
+    }
+
+    public java.util.List<Bill> getBills() {
+        if (bills.isEmpty()) {
+            generateDefaultBills();
+        }
+        return bills;
+    }
+
+    public void generateDefaultBills() {
+        java.util.Random rnd = new java.util.Random();
+        bills.add(new Bill("BL-" + (1000 + rnd.nextInt(9000)), "Electricity", 450 + rnd.nextInt(400), java.time.LocalDate.now().plusDays(5)));
+        bills.add(new Bill("BL-" + (1000 + rnd.nextInt(9000)), "Water", 180 + rnd.nextInt(200), java.time.LocalDate.now().plusDays(8)));
+        bills.add(new Bill("BL-" + (1000 + rnd.nextInt(9000)), "Internet", 349.90, java.time.LocalDate.now().plusDays(12)));
+        bills.add(new Bill("BL-" + (1000 + rnd.nextInt(9000)), "Natural Gas", 600 + rnd.nextInt(700), java.time.LocalDate.now().plusDays(3)));
+        bills.add(new Bill("BL-" + (1000 + rnd.nextInt(9000)), "Mobile Phone", 275.00, java.time.LocalDate.now().plusDays(10)));
     }
 }
