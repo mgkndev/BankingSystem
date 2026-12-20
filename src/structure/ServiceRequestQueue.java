@@ -42,6 +42,7 @@ public class ServiceRequestQueue {
         Node newNode = new Node(serviceRequest);
         if (isEmpty() || serviceRequest.getUrgency().ordinal() > head.serviceRequest.getUrgency().ordinal())
         {
+            newNode.next = head;
             head = newNode;
         }
         else

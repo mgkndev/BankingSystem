@@ -9,6 +9,7 @@ public class AuthService {
     private static boolean isAdmin = false;
 
     public boolean login(int customerid, String password) {
+        logout();
         Customer c = CreateCustomer.getCustomers().get(customerid);
         if (c == null || !c.checkPassword(password)) {
             System.out.println("no");
