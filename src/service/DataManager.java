@@ -13,6 +13,7 @@ import model.Account;
 import model.BankCard;
 import model.CardRequest;
 import model.CardStatus;
+import model.CardType;
 import model.CheckingAccount;
 import model.Customer;
 import model.SavingsAccount;
@@ -20,6 +21,7 @@ import model.ServiceRequest;
 import model.Transaction;
 import model.TransactionType;
 import model.Urgency;
+import model.CreditCard;
 import structure.Node;
 
 public class DataManager {
@@ -130,13 +132,26 @@ public class DataManager {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(CARDS_FILE))) {
 
             for (BankCard card : cardService.getAllCardsForPersistence()) {
-                writer.write(
-                        card.getCardId() + "|" +
-                        card.getCustomerId() + "|" +
-                        card.getAccountNumber() + "|" +
-                        card.getIssueDate() + "|" +
-                        card.isActive()
-                );
+                if (card instanceof CreditCard) {
+                    CreditCard cc = (CreditCard) card;
+                    writer.write(
+                            cc.getCardId() + "|CREDIT|" +
+                            cc.getCustomerId() + "|" +
+                            cc.getAccountNumber() + "|" +
+                            cc.getIssueDate() + "|" +
+                            cc.isActive() + "|" +
+                            cc.getCreditLimit() + "|" +
+                            cc.getCurrentDebt()
+                    );
+                } else {
+                    writer.write(
+                            card.getCardId() + "|DEBIT|" +
+                            card.getCustomerId() + "|" +
+                            card.getAccountNumber() + "|" +
+                            card.getIssueDate() + "|" +
+                            card.isActive()
+                    );
+                }
 
                 writer.newLine();
             }
@@ -152,11 +167,12 @@ public class DataManager {
 
             for (CardRequest request : cardService.getAllRequestsForPersistence()) {
                 writer.write(
-                        request.getRequestId() + "|" +
+                        request.getRequestDate() + "|" + 
                         request.getCustomerId() + "|" +
                         request.getAccountNumber() + "|" +
                         request.getStatus() + "|" +
-                        request.getRequestDate()
+                        request.getRequestDate() + "|" +
+                        request.getCardType()
                 );
 
                 writer.newLine();
@@ -299,29 +315,53 @@ public class DataManager {
             String line;
 
             while ((line = reader.readLine()) != null) {
-                String[] parts = line.split("\\|", 5);
+                String[] parts = line.split("\\|");
                 if (parts.length < 5) continue;
 
-                String cardId = parts[0];
-                int customerId = Integer.parseInt(parts[1]);
-                String accountNumber = parts[2];
-                LocalDateTime issueDate = LocalDateTime.parse(parts[3]);
-                boolean active = Boolean.parseBoolean(parts[4]);
+                BankCard card;
 
-                Account account = CreateAccount.getAccounts().get(accountNumber);
+                if (parts.length == 5) {
+                    String cardId = parts[0];
+                    int customerId = Integer.parseInt(parts[1]);
+                    String accountNumber = parts[2];
+                    LocalDateTime issueDate = LocalDateTime.parse(parts[3]);
+                    boolean active = Boolean.parseBoolean(parts[4]);
 
-                if (account == null ||
-                        account.getCustomer().getId() != customerId) {
-                    continue;
+                    Account account = CreateAccount.getAccounts().get(accountNumber);
+                    if (account == null || account.getCustomer().getId() != customerId) {
+                        continue;
+                    }
+
+                    card = new BankCard(cardId, customerId, accountNumber, issueDate, active);
+                } else {
+                    String cardId = parts[0];
+                    String cardType = parts[1];
+                    int customerId = Integer.parseInt(parts[2]);
+                    String accountNumber = parts[3];
+                    LocalDateTime issueDate = LocalDateTime.parse(parts[4]);
+                    boolean active = Boolean.parseBoolean(parts[5]);
+
+                    Account account = CreateAccount.getAccounts().get(accountNumber);
+                    if (account == null || account.getCustomer().getId() != customerId) {
+                        continue;
+                    }
+
+                    if ("CREDIT".equals(cardType) && parts.length >= 8) {
+                        double creditLimit = Double.parseDouble(parts[6]);
+                        double currentDebt = Double.parseDouble(parts[7]);
+                        card = new CreditCard(
+                                cardId,
+                                customerId,
+                                accountNumber,
+                                issueDate,
+                                active,
+                                creditLimit,
+                                currentDebt
+                        );
+                    } else {
+                        card = new BankCard(cardId, customerId, accountNumber, issueDate, active);
+                    }
                 }
-
-                BankCard card = new BankCard(
-                        cardId,
-                        customerId,
-                        accountNumber,
-                        issueDate,
-                        active
-                );
 
                 cardService.loadCard(card);
             }
@@ -340,7 +380,7 @@ public class DataManager {
             String line;
 
             while ((line = reader.readLine()) != null) {
-                String[] parts = line.split("\\|", 5);
+                String[] parts = line.split("\\|");
                 if (parts.length < 5) continue;
 
                 String requestId = parts[0];
@@ -348,6 +388,10 @@ public class DataManager {
                 String accountNumber = parts[2];
                 CardStatus status = CardStatus.valueOf(parts[3]);
                 LocalDateTime requestDate = LocalDateTime.parse(parts[4]);
+
+                CardType cardType = (parts.length >= 6)
+                        ? CardType.valueOf(parts[5])
+                        : CardType.DEBIT;
 
                 Account account = CreateAccount.getAccounts().get(accountNumber);
 
@@ -361,7 +405,8 @@ public class DataManager {
                         accountNumber,
                         status,
                         requestId,
-                        requestDate
+                        requestDate,
+                        cardType
                 );
 
                 cardService.loadRequest(request);
