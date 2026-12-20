@@ -74,6 +74,7 @@ import service.CreateCustomer;
 import service.DataManager;
 import service.MarketDataService;
 import service.SearchService;
+import service.ChatBotService;
 import structure.Node;
 import structure.TransactionHistory;
 
@@ -86,6 +87,7 @@ public class BankApp extends Application {
     private final AdminService adminService = new AdminService();
     private final SearchService searchService = new SearchService();
     private final CardService cardService = new CardService();
+    private final ChatBotService chatbotService = new ChatBotService();
 
     private Stage primaryStage;
     private TextArea consoleOutput;
@@ -494,25 +496,44 @@ public class BankApp extends Application {
         pageHistory.getChildren().add(histCard);
 
         VBox pageSupport = new VBox(15);
-        VBox supCard = createWhiteCard("Create Service Request (Priority Queue)");
+        VBox chatCard = createWhiteCard("CoreBank Assistant (Chatbot & Priority Escalation)");
 
-        TextField txtReqDesc = createStyledTextField("Describe your issue or request...");
-        ComboBox<Urgency> cmbUrgency = new ComboBox<>();
-        cmbUrgency.getItems().addAll(Urgency.LOW, Urgency.MEDIUM, Urgency.HIGH);
-        cmbUrgency.setValue(Urgency.MEDIUM);
-        cmbUrgency.setPrefHeight(36);
+        TextArea chatArea = new TextArea();
+        chatArea.setEditable(false);
+        chatArea.setWrapText(true);
+        chatArea.setPrefHeight(360);
+        chatArea.setStyle("-fx-control-inner-background: #f8fafc; -fx-font-family: 'Segoe UI'; -fx-font-size: 13px; -fx-border-color: #cbd5e1; -fx-border-radius: 8;");
+        chatArea.setText("Bot: Hello " + customer.getName() + "! Ask me about your balance, credit card debt, interest rate, or type 'stolen card' / 'agent' to escalate to Admin support.\n\n");
 
-        Button btnSendReq = createPrimaryButton("Push Request to Queue", "#7c3aed");
-        btnSendReq.setOnAction(e -> {
-            String desc = txtReqDesc.getText().trim();
-            if (desc.isEmpty()) { log("ERROR: Request description cannot be empty."); return; }
-            bankService.addServiceRequest(customer, desc, cmbUrgency.getValue());
-            log("Service request pushed to priority queue [" + cmbUrgency.getValue() + "]: " + desc);
-            txtReqDesc.clear();
-        });
+        TextField txtChatInput = createStyledTextField("Type your message (e.g., 'What is my balance?' or 'stolen card')...");
+        HBox.setHgrow(txtChatInput, Priority.ALWAYS);
 
-        supCard.getChildren().addAll(createFieldLabel("Request Description:"), txtReqDesc, createFieldLabel("Urgency Level:"), cmbUrgency, btnSendReq);
-        pageSupport.getChildren().add(supCard);
+        Button btnSendChat = createPrimaryButton("Send", "#7c3aed");
+
+        Runnable sendMessage = () -> {
+            String msg = txtChatInput.getText().trim();
+            if (msg.isEmpty()) return;
+
+            chatArea.appendText("You: " + msg + "\n");
+            ChatBotService.BotResponse res = chatbotService.processMessage(customer, msg, bankService, cardService);
+            chatArea.appendText("Bot: " + res.getReply() + "\n\n");
+
+            if (res.isEscalated()) {
+                DataManager.saveAll(bankService, cardService);
+                log("CHATBOT ESCALATION [" + res.getUrgency() + "]: " + msg);
+            }
+            txtChatInput.clear();
+        };
+
+        btnSendChat.setOnAction(e -> sendMessage.run());
+        txtChatInput.setOnAction(e -> sendMessage.run());
+
+        HBox chatInputRow = new HBox(10, txtChatInput, btnSendChat);
+        chatInputRow.setAlignment(Pos.CENTER_LEFT);
+
+        chatCard.getChildren().addAll(chatArea, chatInputRow);
+        pageSupport.getChildren().add(chatCard);
+
 
         contentArea.getChildren().add(pageAccounts);
 
