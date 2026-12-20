@@ -1139,6 +1139,92 @@ public class BankApp extends Application {
         );
         filters.setAlignment(Pos.CENTER_LEFT);
 
+        Customer currentCustomer = AuthService.getCurrentCustomer();
+        if (currentCustomer != null && !AuthService.isAdmin()) {
+            ComboBox<String> cmbTradeAccount = createStyledComboBox(240);
+            cmbTradeAccount.setPromptText("Select TRY account");
+            for (Account acc : getCustomerAccounts(currentCustomer)) {
+                cmbTradeAccount.getItems().add(acc.getAccountNumber() + " | " + acc.getAccountType());
+            }
+            if (!cmbTradeAccount.getItems().isEmpty()) {
+                cmbTradeAccount.getSelectionModel().selectFirst();
+            }
+
+            TextField txtTradeAmount = createStyledTextField("Unit Amount");
+            txtTradeAmount.setPrefWidth(120);
+
+            Button btnBuy = createPrimaryButton("Buy Selected", "#16a34a");
+            Button btnSell = createPrimaryButton("Sell Selected", "#dc2626");
+
+            Label lblHoldings = new Label();
+            lblHoldings.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+            lblHoldings.setTextFill(Color.web("#0f172a"));
+
+            Runnable refreshHoldings = () -> {
+                if (currentCustomer.getHoldings().isEmpty()) {
+                    lblHoldings.setText("My Portfolio: Empty");
+                } else {
+                    StringBuilder sb = new StringBuilder("My Portfolio: ");
+                    currentCustomer.getHoldings().forEach((code, amt) ->
+                            sb.append(String.format(Locale.US, "%s: %.2f   |   ", code, amt)));
+                    lblHoldings.setText(sb.toString());
+                }
+            };
+            refreshHoldings.run();
+
+            btnBuy.setOnAction(ev -> {
+                MarketQuote selectedQuote = table.getSelectionModel().getSelectedItem();
+                String selectedAcc = cmbTradeAccount.getValue();
+                if (selectedQuote == null || selectedAcc == null) {
+                    log("ERROR: Select a rate row from the table and an account first.");
+                    return;
+                }
+                try {
+                    double amt = Double.parseDouble(txtTradeAmount.getText().trim());
+                    String accNo = selectedAcc.split(" ")[0];
+                    if (bankService.buyAsset(currentCustomer, accNo, selectedQuote, amt)) {
+                        DataManager.saveAll(bankService, cardService);
+                        refreshHoldings.run();
+                        log("BOUGHT " + amt + " " + selectedQuote.getAssetCode() + " from " + selectedQuote.getBankName() + ".");
+                        txtTradeAmount.clear();
+                    } else {
+                        log("ERROR: Insufficient TRY balance or invalid amount.");
+                    }
+                } catch (NumberFormatException ex) {
+                    log("ERROR: Enter a valid numeric amount.");
+                }
+            });
+
+            btnSell.setOnAction(ev -> {
+                MarketQuote selectedQuote = table.getSelectionModel().getSelectedItem();
+                String selectedAcc = cmbTradeAccount.getValue();
+                if (selectedQuote == null || selectedAcc == null) {
+                    log("ERROR: Select a rate row from the table and an account first.");
+                    return;
+                }
+                try {
+                    double amt = Double.parseDouble(txtTradeAmount.getText().trim());
+                    String accNo = selectedAcc.split(" ")[0];
+                    if (bankService.sellAsset(currentCustomer, accNo, selectedQuote, amt)) {
+                        DataManager.saveAll(bankService, cardService);
+                        refreshHoldings.run();
+                        log("SOLD " + amt + " " + selectedQuote.getAssetCode() + " to " + selectedQuote.getBankName() + ".");
+                        txtTradeAmount.clear();
+                    } else {
+                        log("ERROR: Insufficient " + selectedQuote.getAssetCode() + " balance or invalid amount.");
+                    }
+                } catch (NumberFormatException ex) {
+                    log("ERROR: Enter a valid numeric amount.");
+                }
+            });
+
+            HBox tradeRow = new HBox(10, createFieldLabel("Account:"), cmbTradeAccount, txtTradeAmount, btnBuy, btnSell);
+            tradeRow.setAlignment(Pos.CENTER_LEFT);
+            VBox tradePanel = new VBox(8, lblHoldings, tradeRow);
+            tradePanel.setPadding(new Insets(10, 0, 0, 0));
+            card.getChildren().add(tradePanel);
+        }
+
         card.getChildren().addAll(filters, table, statusLabel, sourceLabel);
         page.getChildren().add(card);
         VBox.setVgrow(card, Priority.ALWAYS);

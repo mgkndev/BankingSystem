@@ -34,6 +34,7 @@ public class DataManager {
 
     private static final String CARDS_FILE = DATA_DIR + "/bank_cards.txt";
     private static final String CARD_REQUESTS_FILE = DATA_DIR + "/card_requests.txt";
+    private static final String HOLDINGS_FILE = DATA_DIR + "/holdings.txt";
 
     public static void saveAll(BankService bankService, CardService cardService) {
         File dir = new File(DATA_DIR);
@@ -180,6 +181,19 @@ public class DataManager {
 
         } catch (IOException e) {
             System.out.println("Error saving card requests: " + e.getMessage());
+        }
+    }
+
+    private static void saveHoldings() {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(HOLDINGS_FILE))) {
+            for (Customer c : CreateCustomer.getCustomers().values()) {
+                for (java.util.Map.Entry<String, Double> entry : c.getHoldings().entrySet()) {
+                    writer.write(c.getId() + "|" + entry.getKey() + "|" + entry.getValue());
+                    writer.newLine();
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Error saving holdings: " + e.getMessage());
         }
     }
 
@@ -414,6 +428,30 @@ public class DataManager {
 
         } catch (Exception e) {
             System.out.println("Error loading card requests: " + e.getMessage());
+        }
+    }
+
+    private static void loadHoldings() {
+        File file = new File(HOLDINGS_FILE);
+        if (!file.exists()) return;
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String[] parts = line.split("\\|");
+                if (parts.length < 3) continue;
+
+                int customerId = Integer.parseInt(parts[0]);
+                String assetCode = parts[1];
+                double amount = Double.parseDouble(parts[2]);
+
+                Customer customer = CreateCustomer.getCustomers().get(customerId);
+                if (customer != null && amount > 0) {
+                    customer.addHolding(assetCode, amount);
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("Error loading holdings: " + e.getMessage());
         }
     }
 

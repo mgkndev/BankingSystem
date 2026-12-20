@@ -3,7 +3,10 @@ package service;
 import model.Account;
 import model.Customer;
 import model.ServiceRequest;
+import model.Transaction;
+import model.TransactionType;
 import model.Urgency;
+import model.MarketQuote;
 import structure.ServiceRequestQueue;
 
 public class BankService {
@@ -95,6 +98,61 @@ public class BankService {
         }else{
             System.out.println("Payment failed");
         }
+    }
+
+    public boolean buyAsset(Customer customer, String accountNumber, MarketQuote quote, double amount) {
+        if (customer == null || quote == null || amount <= 0) {
+            System.out.println("Nice Try.");
+            return false;
+        }
+        Account account = CreateAccount.getAccounts().get(accountNumber);
+        if (account == null || account.getCustomer().getId() != customer.getId() || !isAccountOwnedByCurrentCustomer(account)) {
+            System.out.println("Nice Try.");
+            return false;
+        }
+
+        double totalCostTry = quote.getSellPrice()
+                .multiply(java.math.BigDecimal.valueOf(amount))
+                .doubleValue();
+
+        if (account.getBalance() < totalCostTry) {
+            System.out.println("Nice Try.");
+            return false;
+        }
+
+        account.setBalance(account.getBalance() - totalCostTry);
+        account.getHistory().addTransaction(
+                new Transaction(TransactionType.WITHDRAW, totalCostTry, account.getBalance())
+        );
+        customer.addHolding(quote.getAssetCode(), amount);
+        return true;
+    }
+
+    public boolean sellAsset(Customer customer, String accountNumber, MarketQuote quote, double amount) {
+        if (customer == null || quote == null || amount <= 0) {
+            System.out.println("Nice Try.");
+            return false;
+        }
+        Account account = CreateAccount.getAccounts().get(accountNumber);
+        if (account == null || account.getCustomer().getId() != customer.getId() || !isAccountOwnedByCurrentCustomer(account)) {
+            System.out.println("Nice Try.");
+            return false;
+        }
+
+        if (!customer.removeHolding(quote.getAssetCode(), amount)) {
+            System.out.println("Nice Try.");
+            return false;
+        }
+
+        double totalReceiveTry = quote.getBuyPrice()
+                .multiply(java.math.BigDecimal.valueOf(amount))
+                .doubleValue();
+
+        account.setBalance(account.getBalance() + totalReceiveTry);
+        account.getHistory().addTransaction(
+                new Transaction(TransactionType.DEPOSIT, totalReceiveTry, account.getBalance())
+        );
+        return true;
     }
 
     public void addServiceRequest(Customer customer, String description, Urgency urgency) {
