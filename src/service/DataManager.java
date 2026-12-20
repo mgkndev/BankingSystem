@@ -48,6 +48,7 @@ public class DataManager {
         saveServiceRequests(bankService);
         saveCards(cardService);
         saveCardRequests(cardService);
+        saveHoldings();
     }
 
     public static void loadAll(BankService bankService, CardService cardService) {
@@ -63,6 +64,7 @@ public class DataManager {
         loadServiceRequests(bankService);
         loadCards(cardService);
         loadCardRequests(cardService);
+        loadHoldings();
     }
 
     private static void saveCustomers() {

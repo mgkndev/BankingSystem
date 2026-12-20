@@ -29,7 +29,8 @@ public class CreditCard extends BankCard {
     }
 
     public boolean spend(double amount) {
-        if (!isActive() || amount <= 0) {
+        if (!Double.isFinite(amount) || !isActive() || amount <= 0) {
+            System.out.println("Nice Try.");
             return false;
         }
         if (amount > getAvailableLimit()) {
@@ -40,7 +41,8 @@ public class CreditCard extends BankCard {
     }
 
     public boolean payDebt(double amount) {
-        if (amount <= 0 || currentDebt <= 0) {
+        if (!Double.isFinite(amount) || amount <= 0 || currentDebt <= 0) {
+            System.out.println("Nice Try.");
             return false;
         }
         if (amount > currentDebt) {

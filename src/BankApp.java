@@ -311,6 +311,16 @@ public class BankApp extends Application {
         Button btnCreateAcc = createPrimaryButton("Open Account", "#16a34a");
 
         btnCreateAcc.setOnAction(e -> {
+            if (getCustomerAccounts(customer).size() >= CreateAccount.MAX_ACCOUNTS_PER_CUSTOMER) {
+                showAlert(
+                        Alert.AlertType.WARNING,
+                        "Account Limit Reached",
+                        "You can open a maximum of " + CreateAccount.MAX_ACCOUNTS_PER_CUSTOMER + " accounts."
+                );
+                log("ERROR: Account limit reached (max " + CreateAccount.MAX_ACCOUNTS_PER_CUSTOMER + ").");
+                return;
+            }
+
             if (cmbAccType.getValue().startsWith("Checking")) {
                 double defaultOverdraft = 500.0;
                 String out = captureSystemOut(() -> accountCreator.openCheckingAccount(customer, defaultOverdraft));
@@ -320,6 +330,7 @@ public class BankApp extends Application {
                 String out = captureSystemOut(() -> accountCreator.openSavingsAccount(customer, defaultInterest));
                 log(out.isEmpty() ? "New Savings Account created with default 5.0% interest rate." : out);
             }
+            DataManager.saveAll(bankService, cardService);
             refreshDashboardData.run();
         });
 

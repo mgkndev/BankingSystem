@@ -6,12 +6,28 @@ import model.Account;
 import model.CheckingAccount;
 
 public class CreateAccount {
+    public static final int MAX_ACCOUNTS_PER_CUSTOMER = 3;
     private static int counter = 0;
     private static HashMap<String, Account> accounts = new HashMap<>();
+
+    public static int countCustomerAccounts(Customer customer) {
+        if (customer == null) return 0;
+        int count = 0;
+        for (Account acc : accounts.values()) {
+            if (acc.getCustomer() != null && acc.getCustomer().getId() == customer.getId()) {
+                count++;
+            }
+        }
+        return count;
+    }
 
     public void openCheckingAccount(Customer customer,double overdraftLimit){
         if(customer == null){
             System.out.println("no");
+            return;
+        }
+        if (countCustomerAccounts(customer) >= MAX_ACCOUNTS_PER_CUSTOMER) {
+            System.out.println("Nice try: Maximum account limit reached (" + MAX_ACCOUNTS_PER_CUSTOMER + " accounts per customer).");
             return;
         }
         String accountNumber = "TR-C" + counter;
@@ -24,6 +40,10 @@ public class CreateAccount {
     public void openSavingsAccount(Customer customer,double interestRate){
         if(customer == null){
             System.out.println("no");
+            return;
+        }
+        if (countCustomerAccounts(customer) >= MAX_ACCOUNTS_PER_CUSTOMER) {
+            System.out.println("Nice try: Maximum account limit reached (" + MAX_ACCOUNTS_PER_CUSTOMER + " accounts per customer).");
             return;
         }
         String accountNumber = "TR-S" + counter;

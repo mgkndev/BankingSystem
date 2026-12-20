@@ -6,6 +6,13 @@
             "name": "BankApp",
             "request": "launch",
             "mainClass": "BankApp",
+            "projectName": "BankingSystem_a99f9a1d"
+        },
+        {
+            "type": "java",
+            "name": "BankApp",
+            "request": "launch",
+            "mainClass": "BankApp",
             "projectName": "com.bank-banking-system"
         },
         {
