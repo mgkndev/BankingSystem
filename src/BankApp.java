@@ -632,10 +632,10 @@ public class BankApp extends Application {
                     VBox brand = new VBox(1);
                     Label brandName = new Label("COREBANK");
                     brandName.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 19));
-                    brandName.setTextFill(Color.WHITE);
+                    brandName.setStyle("-fx-text-fill: white;");
                     Label brandSub = new Label("PREMIUM BANKING");
                     brandSub.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
-                    brandSub.setTextFill(Color.web("#bfdbfe"));
+                    brandSub.setStyle("-fx-text-fill: #bfdbfe;");
                     brand.getChildren().addAll(brandName, brandSub);
 
                     Region topSpacer = new Region();
@@ -648,7 +648,8 @@ public class BankApp extends Application {
                             "-fx-border-color: #93c5fd;" +
                             "-fx-border-radius: 12;" +
                             "-fx-background-radius: 12;" +
-                            "-fx-background-color: #ffffff18;"
+                            "-fx-background-color: #ffffff18;" +
+                            "-fx-text-fill: #dbeafe;"
                     );
                     frontTop.getChildren().addAll(brand, topSpacer, cardType);
 
@@ -672,17 +673,17 @@ public class BankApp extends Application {
 
                     Label cardNumber = new Label(displayedCardNumber);
                     cardNumber.setFont(Font.font("Consolas", FontWeight.BOLD, 18));
-                    cardNumber.setTextFill(Color.WHITE);
+                    cardNumber.setStyle("-fx-text-fill: white;");
 
                     HBox cardBottom = new HBox();
                     cardBottom.setAlignment(Pos.BOTTOM_CENTER);
                     VBox holderBox = new VBox(3);
                     Label holderCaption = new Label("CARDHOLDER");
                     holderCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
-                    holderCaption.setTextFill(Color.web("#bfdbfe"));
+                    holderCaption.setStyle("-fx-text-fill: #bfdbfe;");
                     Label holder = new Label(holderName);
                     holder.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
-                    holder.setTextFill(Color.WHITE);
+                    holder.setStyle("-fx-text-fill: white;");
                     holder.setMaxWidth(215);
                     holderBox.getChildren().addAll(holderCaption, holder);
 
@@ -692,10 +693,10 @@ public class BankApp extends Application {
                     sinceBox.setAlignment(Pos.CENTER_RIGHT);
                     Label sinceCaption = new Label("MEMBER SINCE");
                     sinceCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
-                    sinceCaption.setTextFill(Color.web("#bfdbfe"));
+                    sinceCaption.setStyle("-fx-text-fill: #bfdbfe;");
                     Label sinceDate = new Label(memberSince);
                     sinceDate.setFont(Font.font("Consolas", FontWeight.BOLD, 11));
-                    sinceDate.setTextFill(Color.WHITE);
+                    sinceDate.setStyle("-fx-text-fill: white;");
                     sinceBox.getChildren().addAll(sinceCaption, sinceDate);
                     cardBottom.getChildren().addAll(holderBox, bottomSpacer, sinceBox);
 
@@ -728,7 +729,7 @@ public class BankApp extends Application {
                     HBox.setHgrow(signatureBox, Priority.ALWAYS);
                     Label signatureCaption = new Label("AUTHORIZED SIGNATURE");
                     signatureCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
-                    signatureCaption.setTextFill(Color.web("#cbd5e1"));
+                    signatureCaption.setStyle("-fx-text-fill: #cbd5e1;");
                     Label signaturePanel = new Label(holderName);
                     signaturePanel.setMaxWidth(Double.MAX_VALUE);
                     signaturePanel.setPadding(new Insets(7, 9, 7, 9));
@@ -745,10 +746,10 @@ public class BankApp extends Application {
                     securityBox.setAlignment(Pos.CENTER);
                     Label securityCaption = new Label("REF");
                     securityCaption.setFont(Font.font("Segoe UI", FontWeight.BOLD, 8));
-                    securityCaption.setTextFill(Color.web("#cbd5e1"));
+                    securityCaption.setStyle("-fx-text-fill: #cbd5e1;");
                     Label securityValue = new Label(cardReferenceValue);
                     securityValue.setFont(Font.font("Consolas", FontWeight.BOLD, 10));
-                    securityValue.setTextFill(Color.WHITE);
+                    securityValue.setStyle("-fx-text-fill: white;");
                     securityBox.getChildren().addAll(securityCaption, securityValue);
                     signatureRow.getChildren().addAll(signatureBox, securityBox);
 
@@ -759,12 +760,12 @@ public class BankApp extends Application {
                     backInfo.setWrapText(true);
                     backInfo.setPadding(new Insets(0, 16, 0, 16));
                     backInfo.setFont(Font.font("Segoe UI", 9));
-                    backInfo.setTextFill(Color.web("#cbd5e1"));
+                    backInfo.setStyle("-fx-text-fill: #cbd5e1;");
 
                     Label backBrand = new Label("COREBANK  •  " + (bankCard.isActive() ? "ACTIVE" : "INACTIVE"));
                     backBrand.setPadding(new Insets(0, 16, 0, 16));
                     backBrand.setFont(Font.font("Segoe UI", FontWeight.BOLD, 9));
-                    backBrand.setTextFill(Color.web("#93c5fd"));
+                    backBrand.setStyle("-fx-text-fill: #93c5fd;");
 
                     backFace.getChildren().addAll(magneticStrip, signatureRow, backInfo, backBrand);
                     cardFaces.getChildren().addAll(frontFace, backFace);
