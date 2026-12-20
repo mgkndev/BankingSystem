@@ -941,11 +941,16 @@ public class BankApp extends Application {
 
         refreshCardsPage.run();
 
+        ScrollPane cardsScrollPane = new ScrollPane(pageCards);
+        cardsScrollPane.setFitToWidth(true);
+        cardsScrollPane.setStyle("-fx-background-color: transparent; -fx-background: #f3f6fb;");
+        cardsScrollPane.setPannable(true);
+
         navAccounts.setOnAction(e -> { refreshDashboardData.run(); contentArea.getChildren().setAll(pageAccounts); });
         navOperations.setOnAction(e -> { refreshDashboardData.run(); contentArea.getChildren().setAll(pageOperations); });
         navHistory.setOnAction(e -> { refreshDashboardData.run(); renderLinkedListVisual.run(); contentArea.getChildren().setAll(pageHistory); });
         navSupport.setOnAction(e -> contentArea.getChildren().setAll(pageSupport));
-        navCards.setOnAction(e -> { refreshCardsPage.run(); contentArea.getChildren().setAll(pageCards); });
+        navCards.setOnAction(e -> {refreshCardsPage.run(); contentArea.getChildren().setAll(cardsScrollPane);});
         navMarket.setOnAction(e -> contentArea.getChildren().setAll(pageMarket));
 
         Region spacer = new Region();
