@@ -60,7 +60,7 @@ public class ChatBotService {
             );
         }
 
-        if (containsAny(text, "feedback", "suggestion", "address", "update", "email", "phone", "thanks", "öneri", "adres", "güncelle")) {
+        if (containsAny(text, "feedback", "suggestion", "address", "öneri", "adres", "güncelle")) {
             bankService.addServiceRequest(customer, "[CHATBOT - LOW] " + message.trim(), Urgency.LOW);
             return new BotResponse(
                     "Thank you! I have logged your note/request for our team (Priority: LOW). We will review it soon.",
@@ -128,8 +128,13 @@ public class ChatBotService {
             return new BotResponse("CoreBank's default annual interest rate for new Savings Accounts is 5.0%.", false, null);
         }
 
+
         if (containsAny(text, "exchange", "usd", "dollar", "döviz", "dolar", "kur")) {
             return new BotResponse("You can check live bank buy/sell rates for USD, EUR, GBP, and Gold in the 'Market Rates' tab.", false, null);
+        }
+
+        if (containsAny(text, "appreciate", "thank", "thanks", "teşekkürler", "eyvallah")) {
+            return new BotResponse("Not a problem 👍", false, null);
         }
 
         return new BotResponse(
